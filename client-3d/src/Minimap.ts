@@ -15,8 +15,8 @@ import {
 import { isTouch } from '@client/device';
 import type { RenderView } from '@client/net/view';
 import { POWERUP_INFO, hexColor } from '@client/render/powerupInfo';
-import { POWERUP_DRAW, POWERUP_TEX } from '@client/render/powerupTextures';
 import { el } from '@client/ui/el';
+import { powerupIcon } from './textures';
 
 /** CSS size of the map: smaller on phones, where it shares the top corner with the buttons. */
 const SIZE = isTouch ? 108 : 160;
@@ -26,22 +26,6 @@ const PAD = 5;
 const ICON = isTouch ? 15 : 20;
 /** Cars are drawn at least this big (CSS pixels, radius) so they read at a glance. */
 const MIN_CAR = isTouch ? 3.5 : 4.5;
-
-let icons: Map<number, HTMLCanvasElement> | null = null;
-
-/** The 2D client's power-up icons, drawn once into small canvases. */
-function powerupIcons(): Map<number, HTMLCanvasElement> {
-  if (icons) return icons;
-  icons = new Map();
-  for (const [kind, draw] of Object.entries(POWERUP_DRAW)) {
-    const c = document.createElement('canvas');
-    c.width = c.height = POWERUP_TEX;
-    const g = c.getContext('2d');
-    if (g) draw(g);
-    icons.set(Number(kind), c);
-  }
-  return icons;
-}
 
 /**
  * The ring seen from above in a corner: the live floor (shrinking with the ring), oil puddles, the power-ups
@@ -118,10 +102,9 @@ export class Minimap {
 
     // Icons stay upright whatever the map's turn.
     const iconSize = ICON / scale;
-    const all = powerupIcons();
     for (const pu of livePowerups(state)) {
       if (pu.ticks < POWERUP_BLINK_TICKS && Math.floor(this.clock * 8) % 2 === 0) continue;
-      const icon = all.get(pu.kind);
+      const icon = powerupIcon(pu.kind);
       g.save();
       g.translate(pu.x, pu.y);
       g.rotate(-turn);

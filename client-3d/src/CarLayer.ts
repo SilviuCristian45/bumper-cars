@@ -6,18 +6,20 @@ import { ANTENNA_BASE, CarView } from './Car';
 import { Label } from './Label';
 import type { Quality } from './settings3d';
 import { GlowPoints, SparkBursts } from './Sparks';
-import { blobShadow, glowDot } from './textures';
+import { blobShadow, glowDot, powerupIcon } from './textures';
 import { CEILING_Y, toWorld } from './coords';
 
 const MAX_CARS = 6;
 /** A bump this strong (impulse) counts as a full-strength hit for hops, sparks and camera shake. */
 const HARD_HIT = 160000;
 const UP = new THREE.Vector3(0, 1, 0);
+const POWERUP_BADGE_SIZE = 28;
+const POWERUP_BADGE_SPACING = 34;
 
 /**
  * Every car plus what is drawn for all of them in one go: antenna poles (instanced), blob shadows
  * (instanced, only without real shadows), antenna sparks and boost flames (one Points each),
- * collision sparks; the name over each car ("TU" over the own one) and "zzz" over idle players.
+ * collision sparks; name labels, active power-up badges and "zzz" over idle players.
  */
 export class CarLayer {
   readonly group = new THREE.Group();
@@ -27,7 +29,8 @@ export class CarLayer {
   private readonly antennaSparks: GlowPoints;
   private readonly flames: GlowPoints;
   private readonly sparks: SparkBursts;
-  private readonly labels = new Map<string, { name: Label; zzz: Label }>();
+  private readonly labels = new Map<string, { name: Label; zzz: Label; powerup: THREE.Sprite }>();
+  private readonly powerupTextures = new Map<number, THREE.CanvasTexture>();
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly v = new THREE.Vector3();
@@ -99,6 +102,7 @@ export class CarLayer {
       const labels = this.labels.get(id);
       labels?.name.dispose();
       labels?.zzz.dispose();
+      labels?.powerup.material.dispose();
       this.labels.delete(id);
     }
 
@@ -200,29 +204,62 @@ export class CarLayer {
     const name = new Label(color, mine ? 0.8 : 1);
     const zzz = new Label('#d8e2ff', 0.9);
     zzz.setText('zzz');
-    car.root.add(name.sprite, zzz.sprite);
-    this.labels.set(p.id, { name, zzz });
+    const powerup = new THREE.Sprite(new THREE.SpriteMaterial({
+      transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
+    }));
+    powerup.scale.set(POWERUP_BADGE_SIZE, POWERUP_BADGE_SIZE, 1);
+    powerup.renderOrder = name.sprite.renderOrder;
+    car.root.add(name.sprite, zzz.sprite, powerup);
+    this.labels.set(p.id, { name, zzz, powerup });
   }
 
-  /** Name (or "TU") over the car, "zzz" above it while that player sends nothing (the room marks them idle). */
+  /** Stack the name, active power-up and idle marker above the driver. */
   private syncLabels(p: Readonly<PlayerState>, car: CarView): void {
     const labels = this.labels.get(p.id);
     if (!labels) return;
     const mine = p.id === this.meId;
     labels.name.setText(mine ? 'TU' : p.name);
-    const top = 44 * car.scale + 14;
+    const top = 44 * car.scale + car.body.position.y + 14;
     labels.name.sprite.visible = !car.falling && (!mine || this.showOwnLabel);
     labels.name.sprite.position.set(0, top, 0);
+
+    // Keep an opponent's Fantomă shimmer faint and unmarked.
+    const texture = p.alive && !p.left && p.effectTicks > 0 && (mine || p.effect !== PU_GHOST)
+      ? this.powerupTexture(p.effect)
+      : undefined;
+    const badge = labels.powerup;
+    badge.visible = !!texture;
+    if (texture) {
+      if (badge.material.map !== texture) {
+        badge.material.map = texture;
+        badge.material.needsUpdate = true;
+      }
+      badge.position.set(0, top + (labels.name.sprite.visible ? POWERUP_BADGE_SPACING : 0), 0);
+    }
+
     labels.zzz.sprite.visible = !car.falling && !mine && p.idle && p.alive;
-    labels.zzz.sprite.position.set(0, top + 16 + Math.sin(this.clock * 3) * 2, 0);
+    labels.zzz.sprite.position.set(0, top + (texture ? 2 * POWERUP_BADGE_SPACING : 16) + Math.sin(this.clock * 3) * 2, 0);
+  }
+
+  private powerupTexture(kind: number): THREE.CanvasTexture | undefined {
+    const cached = this.powerupTextures.get(kind);
+    if (cached) return cached;
+    const icon = powerupIcon(kind);
+    if (!icon) return undefined;
+    const texture = new THREE.CanvasTexture(icon);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    this.powerupTextures.set(kind, texture);
+    return texture;
   }
 
   dispose(): void {
     for (const car of this.cars.values()) car.dispose();
-    for (const { name, zzz } of this.labels.values()) {
+    for (const { name, zzz, powerup } of this.labels.values()) {
       name.dispose();
       zzz.dispose();
+      powerup.material.dispose();
     }
+    for (const texture of this.powerupTextures.values()) texture.dispose();
     this.group.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Points) {
         o.geometry.dispose();

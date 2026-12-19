@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { POWERUP_DRAW, POWERUP_TEX } from '@client/render/powerupTextures';
 
 // Procedural textures drawn on a 2D canvas at startup (no external assets).
 
@@ -6,6 +7,20 @@ function canvas(size: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   return [c, c.getContext('2d')!];
+}
+
+const powerupIcons = new Map<number, HTMLCanvasElement>();
+
+/** Reuse the 2D game's icons for the minimap and the badges above the drivers. */
+export function powerupIcon(kind: number): HTMLCanvasElement | undefined {
+  const cached = powerupIcons.get(kind);
+  if (cached) return cached;
+  const draw = POWERUP_DRAW[kind];
+  if (!draw) return undefined;
+  const [c, g] = canvas(POWERUP_TEX);
+  draw(g);
+  powerupIcons.set(kind, c);
+  return c;
 }
 
 /** Diamond-plate steel, tiled across the floor. */
