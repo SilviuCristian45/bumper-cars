@@ -29,13 +29,14 @@ import {
 } from './constants';
 import { ANGLE_STEPS, icos, idiv, isin, isqrt, TRIG_ONE } from './fixed';
 import { carRadius, isGhost, markHit, massOf } from './physics';
+import { roundPowerupFrequency, roundPowerups } from './roundRules';
 import { nextInt } from './rng';
 import { TUNING } from './tuning';
 import type { GameEvent, GameState, PlayerState } from './types';
 
 // Power-ups, all inside the deterministic simulation: positions and kinds come from the seeded
 // RNG in the state, every number is an integer, so the browser, the server and the client's
-// prediction see the same power-ups at the same ticks. With GameState.powerups off nothing here
+// prediction see the same power-ups at the same ticks. When the current round has power-ups off, nothing here
 // runs (and the RNG is never drawn from), so the simulation is exactly the one without them.
 
 /** One power-up slot of the state (kind PU_NONE = empty). */
@@ -81,7 +82,7 @@ export function livePowerups(state: Readonly<GameState>): (PowerupSlot & { slot:
 
 /** When power-ups appear at the state's frequency level (the default level for anything out of range). */
 export function powerupTiming(state: Readonly<GameState>): PowerupTiming {
-  return POWERUP_TIMINGS[state.puFreq] ?? POWERUP_TIMINGS[DEFAULT_POWERUP_FREQ]!;
+  return POWERUP_TIMINGS[roundPowerupFrequency(state)] ?? POWERUP_TIMINGS[DEFAULT_POWERUP_FREQ]!;
 }
 
 /** A fresh round (or the lobby): nothing on the ring, the first one due a little after START. */
@@ -140,7 +141,7 @@ function overlapsSomeone(p: PlayerState, players: PlayerState[]): boolean {
  */
 export function powerupsBeforeDrive(state: GameState, players: PlayerState[], events: GameEvent[]): Set<string> {
   const oiled = new Set<string>();
-  if (!state.powerups) return oiled;
+  if (!roundPowerups(state)) return oiled;
   for (const p of players) {
     if (p.oilTicks > 0) p.oilTicks--;
     if (p.confusedTicks > 0) p.confusedTicks--;
@@ -161,7 +162,7 @@ export function powerupsBeforeDrive(state: GameState, players: PlayerState[], ev
       if (dist2(p.x, p.y, owner.oilX, owner.oilY) > r2) continue;
       oiled.add(p.id);
       // Sliding off the ring from someone's puddle is their knockout (within the usual window).
-      markHit(p, owner, state.tick);
+      markHit(p, owner, state.tick, true);
       break;
     }
   }
@@ -173,7 +174,7 @@ export function powerupsBeforeDrive(state: GameState, players: PlayerState[], ev
  * first when two reach it on the same tick), then power-ups age, vanish, or appear.
  */
 export function powerupsAfterCollide(state: GameState, players: PlayerState[], events: GameEvent[]): void {
-  if (!state.powerups) return;
+  if (!roundPowerups(state)) return;
   // A reappeared ghost is an ordinary car again once it is clear of everyone (or after a second).
   for (const p of players) {
     if (p.ghostFade <= 0) continue;
@@ -282,7 +283,7 @@ function honk(state: GameState, p: PlayerState, players: PlayerState[], events: 
  * bounced toward the center; the lifebuoy is used up. Returns whether it saved the car.
  */
 export function rescue(state: GameState, p: PlayerState, events: GameEvent[]): boolean {
-  if (!state.powerups || p.effect !== PU_LIFEBUOY) return false;
+  if (!roundPowerups(state) || p.effect !== PU_LIFEBUOY) return false;
   const r = Math.max(1, isqrt(p.x * p.x + p.y * p.y));
   const back = Math.max(0, state.ringRadius - 2 * CAR_RADIUS);
   p.x = idiv(p.x * back, r);

@@ -33,8 +33,12 @@ export class Arena {
   }
 
   /** `ringPx`: current ring radius in pixels (interpolated). */
-  update(time: number, ringPx: number): void {
+  update(time: number, ringPx: number, previewPx = 0): void {
     this.drawShrink(time, ringPx);
+    if (previewPx > 0) {
+      const pulse = reducedEffects() ? 0.8 : 0.58 + 0.32 * Math.sin(time / 160);
+      this.shrink.lineStyle(5, 0xffc15c, pulse).strokeCircle(ARENA_CX, ARENA_CY, previewPx);
+    }
     const step = Math.floor(time / CHASE_MS);
     if (step === this.chaseStep) return;
     this.chaseStep = step;

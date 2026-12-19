@@ -3,10 +3,9 @@ import {
   BOOST_COOLDOWN_TICKS,
   COUNTDOWN_TICKS,
   PLAYER_COLORS,
-  SHRINK_START_TICKS,
   TICK_RATE,
   computeStandings,
-  fightTicks,
+  ticksUntilShrink,
   secondsLeft,
   type GameState,
   type PlayerState,
@@ -89,13 +88,12 @@ export class Hud {
   }
 
   update(state: Readonly<GameState>, meId: string): void {
-    const fight = fightTicks(state.roundTick);
     this.round.setText(state.round > 0 ? `Runda ${state.round} / ${state.roundsTotal}` : '');
     if (state.phase === 'playing' && state.roundTick > COUNTDOWN_TICKS) {
       const s = secondsLeft(state.roundTick);
       this.timer.setText(`Timp ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
-      const toShrink = Math.ceil((SHRINK_START_TICKS - fight) / TICK_RATE);
-      this.ring.setText(toShrink <= 0 ? 'Ringul se strânge!' : toShrink <= 10 ? `Ringul se strânge în ${toShrink}...` : '');
+      const toShrink = Math.ceil(ticksUntilShrink(state) / TICK_RATE);
+      this.ring.setText(toShrink <= 0 ? 'Ringul se strânge!' : '');
     } else {
       this.timer.setText('');
       this.ring.setText('');

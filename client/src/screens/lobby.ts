@@ -50,6 +50,8 @@ export class LobbyScreen {
   /** How often power-ups appear (1..5), host only. */
   private freqSlider!: HTMLInputElement;
   private freqText!: HTMLElement;
+  private specialRoundsButton: HTMLButtonElement | undefined;
+  private specialRoundsHint: HTMLElement | undefined;
   private addBotButton!: HTMLButtonElement;
   private removeBotButton!: HTMLButtonElement;
   private startButton!: HTMLButtonElement;
@@ -152,6 +154,12 @@ export class LobbyScreen {
     });
     this.freqSlider.addEventListener('input', () => this.transport.send({ type: 'powerupFreq', level: Number(this.freqSlider.value) }));
     this.freqText = el('div', { class: 'freq-text' });
+    if (this.transport.online) {
+      this.specialRoundsButton = button('Runde speciale', () => {
+        this.transport.send({ type: 'specialRounds', on: !this.transport.getState().specialRounds });
+      }, 'secondary', 'small');
+      this.specialRoundsHint = el('div', { class: 'freq-text', text: 'Runda 2: Bâlci haotic · Runda 3: Duel curat' });
+    }
     this.addBotButton = button('+Bot', () => this.transport.send({ type: 'addBot' }));
     this.removeBotButton = button('-Bot', () => this.transport.send({ type: 'removeBot' }));
     this.startButton = button('Start', () => this.transport.send({ type: 'start' }), 'primary', 'medium');
@@ -163,6 +171,8 @@ export class LobbyScreen {
       el('div', { class: 'label', text: 'Power-up-uri' }),
       el('div', { class: 'btn-row' }, this.powerupButtons),
       el('div', { class: 'freq' }, [this.freqSlider, this.freqText]),
+      this.specialRoundsButton,
+      this.specialRoundsHint,
       el('div', { class: 'label', text: 'Nivel boți' }),
       el('div', { class: 'btn-row' }, this.levelButtons),
       el('div', { class: 'btn-row' }, [this.addBotButton, this.removeBotButton]),
@@ -210,6 +220,13 @@ export class LobbyScreen {
   private syncControls(state: Readonly<GameState>): void {
     const me = this.transport.playerId;
     const isHost = state.hostId === me;
+    if (this.specialRoundsButton && this.specialRoundsHint) {
+      const on = state.specialRounds;
+      this.specialRoundsButton.disabled = !isHost;
+      this.specialRoundsButton.setAttribute('aria-pressed', String(on));
+      setButtonStyle(this.specialRoundsButton, on ? 'primary' : 'secondary');
+      show(this.specialRoundsHint, on);
+    }
     ROUND_OPTIONS.forEach((rounds, i) => {
       const b = this.roundButtons[i]!;
       setButtonStyle(b, state.roundsTotal === rounds ? 'primary' : 'secondary');

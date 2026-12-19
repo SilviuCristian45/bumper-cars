@@ -20,6 +20,7 @@ import {
   PU_SPRINGS,
   rebuildState,
   ROOM_NAME,
+  type GameEvent,
   type GameState,
   type LeaderboardResponse,
   type MatchRecords,
@@ -193,6 +194,62 @@ describe('MasinuteRoom', () => {
     expect(Object.keys(game(room).players)).toHaveLength(3);
   });
 
+  it('starts a rematch in the same room once all human racers are ready', async () => {
+    const { client: host, room } = await create();
+    const guest = await join(host.roomId);
+    await send(guest, room, 'specialRounds', { on: true });
+    expect(game(room).specialRounds).toBe(false);
+    await send(host, room, 'specialRounds', { on: true });
+    await send(host, room, 'driver', { driver: 2 });
+    await send(host, room, 'addBot');
+    await send(host, room, 'start');
+    const spectator = await watch(host.roomId);
+    await finishMatch(room, host.sessionId);
+    const state = game(room);
+    state.roundsTotal = 3;
+    await send(host, room, 'rematchReady', { ready: true });
+    await send(spectator, room, 'rematchReady', { ready: true });
+    await send(host, room, 'rematch');
+    expect(state.phase).toBe('finished');
+    await send(guest, room, 'rematchReady', { ready: true });
+    await send(guest, room, 'rematch');
+    expect(state.phase).toBe('finished');
+    await send(host, room, 'rematch');
+    expect(state.phase).toBe('playing');
+    expect(state.code).toBe(host.roomId);
+    expect(state.round).toBe(1);
+    expect(state.specialRounds).toBe(true);
+    expect(state.players[host.sessionId]).toMatchObject({ driver: 2, points: 0, rematchReady: false });
+    expect(state.players[guest.sessionId]).toMatchObject({ points: 0, rematchReady: false });
+    expect(state.players[spectator.sessionId]?.alive).toBe(true);
+    expect(room.state.spectators).toBe(0);
+  });
+
+  it('allows only spectators and eliminated drivers to react, with a cooldown per sender', async () => {
+    const { client: host, room } = await create();
+    const guest = await join(host.roomId);
+    await send(host, room, 'addBot');
+    await send(host, room, 'start');
+    const spectator = await watch(host.roomId);
+    const reactions: GameEvent[] = [];
+    host.onMessage(MSG_EVENTS, ({ events }: TickEvents) => reactions.push(...events.filter((e) => e.type === 'reaction')));
+    await send(host, room, 'reaction', { reaction: 'applause' });
+    await send(spectator, room, 'reaction', { reaction: 'invalid' });
+    expect(reactions).toHaveLength(0);
+    const first = host.waitForMessage(MSG_EVENTS);
+    await send(spectator, room, 'reaction', { reaction: 'applause' });
+    await first;
+    await send(spectator, room, 'reaction', { reaction: 'horn' });
+    game(room).players[guest.sessionId]!.alive = false;
+    const second = host.waitForMessage(MSG_EVENTS);
+    await send(guest, room, 'reaction', { reaction: 'niceHit' });
+    await second;
+    expect(reactions).toEqual([
+      { type: 'reaction', name: 'Vali', reaction: 'applause' },
+      { type: 'reaction', name: 'Ion', reaction: 'niceHit' },
+    ]);
+  });
+
   it('a full lobby takes spectators until a place frees up, and caps them', async () => {
     const { client, room } = await create();
     for (let i = 1; i < MAX_PLAYERS; i++) await send(client, room, 'addBot');
@@ -219,15 +276,15 @@ describe('MasinuteRoom', () => {
     await send(client, room, 'addBot');
     await send(client, room, 'start');
     const eva = await watch(client.roomId, 'Eva');
+    const g = game(room);
+    g.roundsTotal = g.round;
+    const bot = Object.values(g.players).find((p) => p.isBot)!;
     await client.leave(true);
-    await sleep(50);
-    expect(game(room).hostId).toBe('');
-    const bot = Object.values(game(room).players).find((p) => p.isBot)!;
-    await finishMatch(room, bot.id);
-    for (let i = 0; i < 40 && game(room).phase !== 'lobby'; i++) await sleep(25);
-    expect(game(room).phase).toBe('lobby');
+    for (let i = 0; i < 60 && g.phase !== 'lobby'; i++) await sleep(25);
+    expect(bot.wins).toBe(1);
+    expect(g.phase).toBe('lobby');
     await room.waitForNextTimestep();
-    expect(game(room).hostId).toBe(eva.sessionId);
+    expect(g.hostId).toBe(eva.sessionId);
   });
 
   it('only lets the host start the match, change rounds or add bots', async () => {

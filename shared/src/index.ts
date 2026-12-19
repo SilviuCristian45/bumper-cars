@@ -11,6 +11,7 @@ export * from './physics';
 export * from './powerups';
 export * from './awards';
 export * from './sim';
+export * from './roundRules';
 export * from './bot';
 export * from './runner';
 export * from './roomCode';

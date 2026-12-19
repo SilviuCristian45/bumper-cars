@@ -4,9 +4,11 @@ import { firework } from '../render/fx';
 import { FONT, GAME_H, GAME_W, SIDE_W, TOUCH_LAYOUT } from '../render/layout';
 import { hexColor } from '../render/powerupInfo';
 import { TEX } from '../render/textures';
+import type { GameTransport } from '../net/GameTransport';
 import { reducedEffects } from '../settings';
 import { AWARD_TEXT, recordsLine } from './matchEnd';
 import { TextButton } from './TextButton';
+import { RematchControls } from './RematchControls';
 
 // End of the match (from Bombe și Petarde): the top three drive up onto a 2-1-3 podium one after
 // the other (third, second, then the winner with fireworks in their color), then the full table
@@ -46,6 +48,7 @@ export interface PodiumOptions {
   depth: number;
   /** Enter, a tap on the button: a new match (test) or back to the lobby (host). */
   onContinue: () => void;
+  rematch?: GameTransport | undefined;
 }
 
 export class Podium {
@@ -53,6 +56,7 @@ export class Podium {
   private readonly rows: { place: Phaser.GameObjects.Text; name: Phaser.GameObjects.Text; stats: Phaser.GameObjects.Text[] }[] = [];
   private readonly button: TextButton;
   private readonly waitText: Phaser.GameObjects.Text;
+  private readonly rematch: RematchControls | null;
   /** "Ai intrat în top!" / "Record nou!" once the server has saved the match, or the offline note. */
   private readonly recordText: Phaser.GameObjects.Text;
   private recordsShown: readonly NewRecord[] | null = null;
@@ -87,6 +91,11 @@ export class Podium {
         .text(BUTTON_X, BUTTON_Y, 'Așteaptă ca hostul să revină în lobby.', { fontFamily: FONT, fontSize: `${Math.round(17 * K)}px`, color: '#a99cc8', align: 'center', wordWrap: { width: TOUCH_LAYOUT ? 420 : 600 } })
         .setOrigin(0.5),
     );
+    this.rematch = opts.rematch ? new RematchControls(opts.rematch) : null;
+    if (this.rematch) {
+      this.rematch.root.classList.add('rematch-overlay');
+      document.body.append(this.rematch.root);
+    }
     this.update(state, []);
   }
 
@@ -96,11 +105,13 @@ export class Podium {
     if (records !== this.recordsShown) this.showRecords(records);
     const enter = TOUCH_LAYOUT ? '' : ' (Enter)';
     const canContinue = this.opts.testMatch || state.hostId === this.opts.me;
-    this.button.setText(this.opts.testMatch ? `Încă un meci${enter}` : `Înapoi în lobby${enter}`).setVisible(canContinue);
-    this.waitText.setVisible(!canContinue);
+    this.button.setText(this.opts.testMatch ? `Încă un meci${enter}` : `Înapoi în lobby${enter}`).setVisible(!this.rematch && canContinue);
+    this.waitText.setVisible(!this.rematch && !canContinue);
+    this.rematch?.update(state);
   }
 
   destroy(): void {
+    this.rematch?.root.remove();
     for (const part of this.parts) part.destroy();
   }
 

@@ -1,4 +1,4 @@
-import { applyGameTuning, sortedPlayers, type GameEvent, type GameState } from '@masinute/shared';
+import { applyGameTuning, type GameEvent, type GameState } from '@masinute/shared';
 import { keepScreenOn } from '@client/device-apis';
 import { isTouch } from '@client/device';
 import { CombinedInput } from '@client/input/CombinedInput';
@@ -13,9 +13,11 @@ import { openDialog, type Dialog } from '@client/ui/dialog';
 import { el } from '@client/ui/el';
 import { fullscreenOnFirstTap } from '@client/ui/fullscreen';
 import { button, dialogOpen, isTyping, type Lifetime } from '@client/ui/html';
+import { MatchExperience } from '@client/ui/MatchExperience';
 import { requireLandscape } from '@client/ui/orientation';
 import { notifyPresence } from '@client/ui/presence';
 import { Board } from './Board';
+import type { CameraMode } from './CameraRig';
 import { Debug3D } from './Debug3D';
 import { Hud } from './Hud';
 import { KeyboardInput } from './KeyboardInput';
@@ -55,10 +57,8 @@ export class Match {
   private podium: Podium3D | null = null;
   private readonly debug: Debug3D | null;
   private done = false;
-  /** A spectator (no car of their own, see GameTransport.playerId): the car the camera follows ('' = none yet). */
-  private watched = '';
-  /** "Următorul": the next car to follow, shown to spectators only. */
-  private readonly nextButton: HTMLButtonElement;
+  private readonly experience: MatchExperience;
+  private drivingCamera: CameraMode | null = null;
 
   constructor(
     private world: World,
@@ -78,6 +78,7 @@ export class Match {
     this.minimap = new Minimap(transport.playerId);
     this.sounds = new MatchSounds(transport.playerId);
     this.debug = opts.debug ? new Debug3D() : null;
+    this.experience = new MatchExperience(transport);
     if (this.debug) world.scene.add(this.debug.lines);
     const leftHanded = isTouch && getSetting('leftHanded');
     document.body.classList.toggle('chrome-left', leftHanded);
@@ -88,10 +89,7 @@ export class Match {
     this.unsubscribe = transport.onEvents((events) => this.events.push(...events));
 
     this.pauseButton = transport.pausable ? button('Pauză', () => this.togglePause(), 'secondary', 'small') : null;
-    this.nextButton = button(isTouch ? 'Următorul' : 'Următorul (→)', () => this.watchNext(1), 'secondary', 'small');
-    this.nextButton.hidden = true;
     const buttons = el('div', { class: `game-buttons${leftHanded ? ' left' : ''}` }, [
-      this.nextButton,
       button(isTouch ? 'Cameră' : 'Cameră (C)', () => this.world.rig.toggle(), 'secondary', 'small'),
       this.pauseButton,
       button(isTouch ? 'Ieși' : 'Ieși (Esc)', () => this.setConfirm(true), 'secondary', 'small'),
@@ -107,8 +105,6 @@ export class Match {
       else if (e.code === 'KeyP') this.togglePause();
       else if (e.code === 'KeyM') setMinimap(!getMinimap());
       else if (e.key === 'Enter') this.onContinue();
-      else if (this.spectating() && (e.code === 'ArrowRight' || e.code === 'KeyD')) this.watchNext(1);
-      else if (this.spectating() && (e.code === 'ArrowLeft' || e.code === 'KeyA')) this.watchNext(-1);
     };
     const onTap = (e: PointerEvent) => {
       if (e.target instanceof HTMLCanvasElement) this.onContinue();
@@ -129,6 +125,7 @@ export class Match {
       this.unsubscribe();
       this.controls.destroy();
       this.hud.dispose();
+      this.experience.dispose();
       this.minimap.dispose();
       this.removePodium();
       this.board.dispose();
@@ -178,11 +175,16 @@ export class Match {
       return;
     }
     const me = state.players[t.playerId];
-    const spectating = !me;
-    if (spectating) this.keepWatching(state);
-    this.nextButton.hidden = !spectating || state.phase === 'finished';
-    // The camera, the sounds and the HUD follow the own car, or for a spectator the one being watched.
-    const followId = spectating ? this.watched : t.playerId;
+    this.experience.onEvents(this.events);
+    const watched = this.experience.update(state, !!this.confirm || t.isPaused());
+    if (watched !== null && this.drivingCamera === null) {
+      this.drivingCamera = this.world.rig.mode;
+      this.world.rig.setMode('chase');
+    } else if (watched === null && this.drivingCamera !== null) {
+      this.world.rig.setMode(this.drivingCamera);
+      this.drivingCamera = null;
+    }
+    const followId = watched ?? t.playerId;
     const followed = state.players[followId];
     this.touch?.setVisible(state.phase === 'playing' && !!me?.alive && !t.isPaused());
     if (this.pauseButton) {
@@ -201,38 +203,17 @@ export class Match {
     }
     this.sounds.update(state);
     const dt = dtMs / 1000;
-    this.board.update(state, this.view, dt);
     this.board.cars.showOwnLabel = this.world.rig.mode === 'tilted';
+    this.board.update(state, this.view, dt);
     const car = this.board.cars.carOf(followId);
     const follow = car && followed?.alive && !car.falling ? { x: car.root.position.x, z: car.root.position.z, yaw: car.root.rotation.y } : null;
     this.world.rig.update(dt, follow);
     this.world.arena.setNetFromBelow(this.world.rig.mode === 'chase' && !!follow);
     this.syncPodium(state, dt);
     this.debug?.update(state, this.view, t.playerId, dtMs, t.isPaused(), this.world.rig.camera, t.netStats?.());
-    this.hud.update(state, dt, t.isPaused(), spectating ? (followed?.name ?? '') : null, t.spectators?.() ?? 0);
+    this.hud.update(state, dt, t.isPaused(), t.spectators?.() ?? 0, t.online);
     this.minimap.update(state, this.view, this.world.rig.camera, getMinimap(), dt);
     this.touch?.setBoostReady(this.hud.boostReady(state));
-  }
-
-  private spectating(): boolean {
-    return !this.transport.getState().players[this.transport.playerId];
-  }
-
-  /** A spectator keeps following a car on the ring: the next one once the watched car is out. */
-  private keepWatching(state: Readonly<GameState>): void {
-    const watched = state.players[this.watched];
-    if (watched && !watched.left && (watched.alive || state.phase !== 'playing')) return;
-    const next = sortedPlayers(state as GameState).find((p) => p.alive && !p.left) ?? sortedPlayers(state as GameState).find((p) => !p.left);
-    this.watched = next?.id ?? '';
-  }
-
-  /** The next (dir 1) or previous (-1) car still on the ring, in slot order. */
-  private watchNext(dir: number): void {
-    const state = this.transport.getState();
-    const cars = sortedPlayers(state as GameState).filter((p) => !p.left && (p.alive || state.phase !== 'playing'));
-    if (cars.length === 0) return;
-    const i = cars.findIndex((p) => p.id === this.watched);
-    this.watched = cars[(i + dir + cars.length) % cars.length]!.id;
   }
 
   /** The podium takes over the ring once the match is over (the fanfare comes from MatchSounds). */
@@ -246,6 +227,7 @@ export class Match {
       this.podium = new Podium3D(state, this.world.quality, {
         me: this.transport.playerId,
         online: this.transport.online,
+        rematch: this.transport.online ? this.transport : undefined,
         testMatch: !!this.opts.newMatch,
         onContinue: () => this.onContinue(),
       });
@@ -288,7 +270,7 @@ export class Match {
       if (next) {
         this.transport.dispose();
         this.end({ to: 'game', transport: next() });
-      } else if (state.hostId === this.transport.playerId) {
+      } else if (!this.transport.online && state.hostId === this.transport.playerId) {
         // Back in the lobby phase, update() hands over to the lobby.
         this.transport.send({ type: 'lobby' });
       }

@@ -1,4 +1,4 @@
-import type { GameEvent, GameState } from '@masinute/shared';
+import { shrinkPreviewRadius, type GameEvent, type GameState } from '@masinute/shared';
 import type { RenderView } from '@client/net/view';
 import { CarLayer } from './CarLayer';
 import { PowerupLayer } from './PowerupLayer';
@@ -23,7 +23,7 @@ export class Board {
   }
 
   update(state: Readonly<GameState>, view: RenderView, dt: number): void {
-    this.world.arena.update(dt, view.ringRadius);
+    this.world.arena.update(dt, view.ringRadius, shrinkPreviewRadius(state));
     this.powerups.update(state, dt);
     this.cars.update(state, view, dt);
     if (this.cars.shake > 0) {

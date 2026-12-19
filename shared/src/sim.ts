@@ -9,8 +9,6 @@ import {
   RING_MIN_RADIUS,
   RING_RADIUS,
   ROUND_TIME_LIMIT_TICKS,
-  SHRINK_DURATION_TICKS,
-  SHRINK_START_TICKS,
   TICK_RATE,
   BOOST_COOLDOWN_TICKS,
   BOOST_TICKS,
@@ -19,6 +17,7 @@ import { clamp, idiv } from './fixed';
 import { computeStandings, sortedPlayers, startRound } from './match';
 import { collide, driveCar, isOutside } from './physics';
 import { powerupsAfterCollide, powerupsBeforeDrive, rescue } from './powerups';
+import { ROUND_SHRINK, roundVariant, type RoundVariant } from './roundRules';
 import type { GameEvent, GameState, PlayerInput, PlayerState, RoundOutcome } from './types';
 
 /** Whole seconds left in the "3, 2, 1" countdown (0 once START has been shown). */
@@ -32,9 +31,22 @@ export function fightTicks(roundTick: number): number {
 }
 
 /** Ring radius at a given round tick: full for 45 s of fighting, then linear down to the minimum. */
-export function ringRadiusAt(roundTick: number): number {
-  const shrinking = clamp(fightTicks(roundTick) - SHRINK_START_TICKS, 0, SHRINK_DURATION_TICKS);
-  return RING_RADIUS - idiv((RING_RADIUS - RING_MIN_RADIUS) * shrinking, SHRINK_DURATION_TICKS);
+export function ringRadiusAt(roundTick: number, variant: RoundVariant = 'classic'): number {
+  const { start, duration } = ROUND_SHRINK[variant];
+  const shrinking = clamp(fightTicks(roundTick) - start, 0, duration);
+  return RING_RADIUS - idiv((RING_RADIUS - RING_MIN_RADIUS) * shrinking, duration);
+}
+
+export function ticksUntilShrink(state: Readonly<GameState>): number {
+  return ROUND_SHRINK[roundVariant(state)].start - fightTicks(state.roundTick);
+}
+
+/** Preview the inner boundary three seconds after the ring starts closing. */
+export function shrinkPreviewRadius(state: Readonly<GameState>): number {
+  const remaining = ticksUntilShrink(state);
+  return state.phase === 'playing' && remaining > 0 && remaining <= 3 * TICK_RATE
+    ? ringRadiusAt(state.roundTick + remaining + 3 * TICK_RATE, roundVariant(state))
+    : 0;
 }
 
 /** Seconds of fighting left before the round's time limit, for the HUD. */
@@ -88,8 +100,10 @@ export function step(state: GameState): GameEvent[] {
   }
   const fight = fightTicks(state.roundTick);
   if (fight === 1) events.push({ type: 'go', round: state.round });
-  if (fight === SHRINK_START_TICKS + 1) events.push({ type: 'shrinkStart' });
-  state.ringRadius = ringRadiusAt(state.roundTick);
+  const variant = roundVariant(state);
+  if (fight === ROUND_SHRINK[variant].start + 1) events.push({ type: 'shrinkStart' });
+  const previousRadius = state.ringRadius;
+  state.ringRadius = ringRadiusAt(state.roundTick, variant);
 
   const racing = players.filter((p) => p.alive);
   const oiled = powerupsBeforeDrive(state, players, events);
@@ -110,7 +124,9 @@ export function step(state: GameState): GameEvent[] {
   }
   powerupsAfterCollide(state, players, events);
   for (const p of racing) {
-    if (isOutside(p, state.ringRadius) && !rescue(state, p, events)) eliminate(state, p, events);
+    if (isOutside(p, state.ringRadius) && !rescue(state, p, events)) {
+      eliminate(state, p, state.ringRadius < previousRadius && !isOutside(p, previousRadius), events);
+    }
   }
 
   if (fight >= ROUND_TIME_LIMIT_TICKS && state.phase === 'playing') endRound(state, 'timeout', events);
@@ -119,19 +135,22 @@ export function step(state: GameState): GameEvent[] {
 }
 
 /** Off the ring: +1 to the last car that hit them within 3 s, otherwise -1 to themselves. */
-function eliminate(state: GameState, p: PlayerState, events: GameEvent[]): void {
+function eliminate(state: GameState, p: PlayerState, shrinkingEdge: boolean, events: GameEvent[]): void {
   p.alive = false;
   p.outs++;
   p.boostTicks = 0;
   p.boostPressed = false;
   const hitter =
     p.lastHitBy && state.tick - p.lastHitTick <= HIT_CREDIT_TICKS ? state.players[p.lastHitBy] : undefined;
-  if (hitter && hitter.id !== p.id) {
-    hitter.knockouts++;
+  const credited = hitter && hitter.id !== p.id ? hitter : undefined;
+  p.outBy = credited?.id ?? '';
+  p.outReason = shrinkingEdge ? 'shrink' : credited ? (p.lastHitOil ? 'oil' : 'hit') : 'edge';
+  if (credited) {
+    credited.knockouts++;
     // Pudră proteică: counted for the "Uriașul" award.
-    if (hitter.sizePct > 100) hitter.giantKnockouts++;
-    hitter.points += POINTS_KNOCKOUT;
-    events.push({ type: 'out', playerId: p.id, byId: hitter.id });
+    if (credited.sizePct > 100) credited.giantKnockouts++;
+    credited.points += POINTS_KNOCKOUT;
+    events.push({ type: 'out', playerId: p.id, byId: credited.id });
   } else {
     p.selfOuts++;
     p.points += POINTS_SELF_OUT;

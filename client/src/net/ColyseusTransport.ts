@@ -296,8 +296,7 @@ export class ColyseusTransport implements GameTransport {
     else this.timeline.push(state);
     if (this.timeline.length > TIMELINE_LENGTH) this.timeline.shift();
     this.latest = state;
-    // The records belong to the match just finished; the next one starts from the lobby.
-    if (state.phase === 'lobby') this.records = [];
+    if (state.phase === 'lobby' || (last?.phase === 'finished' && state.phase === 'playing')) this.records = [];
 
     const beforeState = this.predictor.state;
     const before = this.ownPose();

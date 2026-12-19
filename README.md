@@ -27,11 +27,15 @@ Nivelurile boților: `usor`, `mediu`, `greu` (2–6 boți). `--seed` schimbă me
 
 Intro → porecla → meniu: „Creează joc”, „Intră la un prieten” (cod de 6 caractere) sau „Joacă offline cu boți”.
 În lobby hostul alege 3/5/7 runde, power-up-uri da/nu și cât de des apar (1 rar … 5 haos), boții (până la 6 mașinuțe, fiecare bot cu nivelul lui), apoi Start.
+Online, după ce ieși din ring, vezi motivul și poți urmări piloții rămași cu săgețile stânga/dreapta sau cu butoanele de pe ecran. În 3D îi urmărește camera, iar în 2D este evidențiată mașina. Spectatorii pot trimite reacții vizuale. Cu trei secunde înainte să înceapă micșorarea, ringul arată următoarea margine.
+
+Gazda poate activa **Runde speciale** în lobby. Runda 2 este **Bâlci haotic**, cu power-up-uri dese și ringul care se strânge devreme. Runda 3 este **Duel curat**, fără power-up-uri și cu ringul care se strânge rapid.
+
 La final: podiumul (primii trei urcă pe trepte, artificii pentru câștigător), clasamentul meciului și premiile:
 Bătăușul (cei mai mulți scoși din ring), Kamikaze (cele mai multe ieșiri singur), Neclintitul (cele mai puține
 ieșiri), Ciocănarul (cele mai multe lovituri), Colecționarul (cele mai multe power-up-uri), Uriașul (cei mai
 mulți scoși din ring cât era mare de la Pudra proteică). Apoi hostul îi duce
-pe toți înapoi în lobby.
+pe toți înapoi în lobby. Online, jucătorii pot apăsa **Revanșă**, iar când toți sunt gata gazda poate porni direct următorul meci în aceeași cameră, cu aceleași setări.
 
 Online: „Creează joc” dă un cod de 6 caractere și un link de invitație (`?room=COD`, „Trimite invitația” pe telefon,
 „Copiază link” pe calculator). Cine pierde conexiunea are 15 secunde să revină; reîncărcarea paginii în acest

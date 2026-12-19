@@ -30,6 +30,7 @@ export const GAME_STATE_KEYS = [
   'pu1X',
   'pu1Y',
   'pu1Ticks',
+  'specialRounds',
 ] as const satisfies readonly Exclude<keyof GameState, 'players'>[];
 
 export const PLAYER_STATE_KEYS = [
@@ -74,6 +75,10 @@ export const PLAYER_STATE_KEYS = [
   'ghostFade',
   'driver',
   'idle',
+  'lastHitOil',
+  'outReason',
+  'outBy',
+  'rematchReady',
 ] as const satisfies readonly (keyof PlayerState)[];
 
 /** The decoded schema as the Colyseus SDK hands it over: players in a MapSchema. */

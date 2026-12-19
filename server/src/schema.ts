@@ -47,6 +47,10 @@ export const PlayerSchema = schema(
     ghostFade: t.uint16(),
     driver: t.uint8(),
     idle: t.boolean(),
+    lastHitOil: t.boolean(),
+    outReason: t.string(),
+    outBy: t.string(),
+    rematchReady: t.boolean(),
   },
   'Player',
 );
@@ -82,6 +86,7 @@ export const RoomState = schema(
     players: t.map(PlayerSchema),
     /** Room-side, outside GameState: how many are watching without a car. */
     spectators: t.uint8(),
+    specialRounds: t.boolean(),
   },
   'RoomState',
 );

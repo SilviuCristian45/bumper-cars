@@ -5,6 +5,7 @@ import {
   FP,
   forwardSpeed,
   livePowerups,
+  roundPowerups,
   sortedPlayers,
   TICK_RATE,
   type BotIntent,
@@ -59,7 +60,7 @@ export function debugLines(state: Readonly<GameState>, meId: string, fps: number
     );
   }
   lines.push(
-    state.powerups
+    roundPowerups(state)
       ? `power-ups: următorul în ${(state.puTimer / TICK_RATE).toFixed(1)}s  pe ring ${livePowerups(state).length}/2${me?.effect ? `  eu: ${POWERUP_INFO[me.effect]?.name} ${(me.effectTicks / TICK_RATE).toFixed(1)}s` : ''}${me?.confusedTicks ? `  amețit ${(me.confusedTicks / TICK_RATE).toFixed(1)}s` : ''}`
       : 'power-ups: oprite',
   );

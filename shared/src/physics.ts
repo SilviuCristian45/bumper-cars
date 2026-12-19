@@ -247,9 +247,10 @@ function powerHit(hitter: PlayerState, victim: PlayerState, x: number, y: number
 }
 
 /** Credit for a knockout within HIT_CREDIT_TICKS (a collision, the horn, someone's oil). */
-export function markHit(victim: PlayerState, hitter: PlayerState, tick: number): void {
+export function markHit(victim: PlayerState, hitter: PlayerState, tick: number, oil = false): void {
   victim.lastHitBy = hitter.id;
   victim.lastHitTick = tick;
+  victim.lastHitOil = oil;
 }
 
 /** True once the car's center is beyond the ring's edge. */

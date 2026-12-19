@@ -18,6 +18,8 @@ export interface PlayerInput extends CarInput {
 
 /** How a round ended: one car left, nobody left (simultaneous elimination), or the time limit. */
 export type RoundOutcome = '' | 'win' | 'draw' | 'timeout';
+export type OutReason = '' | 'hit' | 'oil' | 'shrink' | 'edge';
+export type SpectatorReaction = 'horn' | 'applause' | 'niceHit';
 
 export interface PlayerState {
   id: string;
@@ -70,6 +72,10 @@ export interface PlayerState {
   // Set by the server room, outside the simulation (which never reads it): a player with no input for
   // IDLE_TICKS while a round is played (tab in the background, connection down). Others see "zzz".
   idle: boolean;
+  lastHitOil: boolean;
+  outReason: OutReason;
+  outBy: string;
+  rematchReady: boolean;
 }
 
 export interface GameState {
@@ -102,6 +108,7 @@ export interface GameState {
   pu1X: number;
   pu1Y: number;
   pu1Ticks: number;
+  specialRounds: boolean;
   players: Record<string, PlayerState>;
 }
 
@@ -116,6 +123,7 @@ export type GameEvent =
   | { type: 'shrinkStart' }
   | { type: 'roundEnd'; round: number; winnerId: string; outcome: RoundOutcome }
   | { type: 'matchEnd'; standings: string[] }
+  | { type: 'reaction'; name: string; reaction: SpectatorReaction }
   /** A power-up appeared on the ring. */
   | { type: 'powerupSpawn'; kind: number; x: number; y: number }
   /** A car drove over a power-up (it takes effect at once). */

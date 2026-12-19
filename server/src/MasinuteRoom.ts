@@ -4,6 +4,7 @@ import {
   addBot,
   addPlayer,
   backToLobby,
+  canRematch,
   CLOSE_LOBBY_IDLE,
   COUNTDOWN_TICKS,
   createGameState,
@@ -22,6 +23,7 @@ import {
   MSG_PONG,
   MSG_RECORDS,
   parseInput,
+  REACTION_COOLDOWN_TICKS,
   removeBot,
   ROOM_CODE_ALPHABET,
   runTick,
@@ -32,8 +34,11 @@ import {
   setDriver,
   setPowerups,
   setRounds,
+  setRematchReady,
+  setSpecialRounds,
   skipBotRound,
   startMatch,
+  SPECTATOR_REACTIONS,
   TICK_RATE,
   type GameEvent,
   type GameState,
@@ -99,6 +104,8 @@ export class MasinuteRoom extends Room<{ state: RoomState }> {
    * takes a free place (promoteSpectators), the rest keep watching.
    */
   private readonly spectators = new Map<string, string>();
+  private readonly awaySpectators = new Set<string>();
+  private readonly lastReactionTick = new Map<string, number>();
   /** Back to the lobby on its own: a finished match without a human player to press the button. */
   private hostlessPodium: Delayed | undefined;
   /** A field so tests can shorten it. */
@@ -165,6 +172,9 @@ export class MasinuteRoom extends Room<{ state: RoomState }> {
     this.onMessage('powerupFreq', (client, msg: { level?: unknown }) => {
       if (typeof msg?.level === 'number') setPowerupFreq(this.game, client.sessionId, msg.level);
     });
+    this.onMessage('specialRounds', (client, msg: { on?: unknown }) => {
+      if (typeof msg?.on === 'boolean') setSpecialRounds(this.game, client.sessionId, msg.on);
+    });
     this.onMessage('driver', (client, msg: { driver?: unknown }) => {
       if (typeof msg?.driver === 'number') setDriver(this.game, client.sessionId, msg.driver);
     });
@@ -173,10 +183,26 @@ export class MasinuteRoom extends Room<{ state: RoomState }> {
         setBotLevel(this.game, client.sessionId, msg.botId, msg.level);
       }
     });
-    this.onMessage('start', async (client) => {
-      if (!startMatch(this.game, client.sessionId)) return;
-      this.lobbyTimer?.clear();
-      this.activity.clear();
+    this.onMessage('start', (client) => this.beginMatch(client.sessionId));
+    this.onMessage('rematchReady', (client, msg: { ready?: unknown }) => {
+      if (typeof msg?.ready === 'boolean') setRematchReady(this.game, client.sessionId, msg.ready);
+    });
+    this.onMessage('rematch', (client) => {
+      const id = client.sessionId;
+      if (!canRematch(this.game, id) || this.pendingEvents.some((e) => e.type === 'matchEnd')) return;
+      backToLobby(this.game, id);
+      this.promoteSpectators();
+      this.beginMatch(id);
+    });
+    this.onMessage('reaction', (client, msg: { reaction?: unknown }) => {
+      const id = client.sessionId;
+      const p = this.game.players[id];
+      if ((this.game.phase !== 'playing' && this.game.phase !== 'intermission') || p?.alive || p?.left) return;
+      const name = p?.name ?? this.spectators.get(id);
+      const reaction = SPECTATOR_REACTIONS.find((kind) => kind === msg?.reaction);
+      if (!name || !reaction || this.game.tick - (this.lastReactionTick.get(id) ?? -Infinity) < REACTION_COOLDOWN_TICKS) return;
+      this.lastReactionTick.set(id, this.game.tick);
+      this.pendingEvents.push({ type: 'reaction', name, reaction });
     });
     // The room is never locked: a match in progress takes spectators (onJoin), and onJoin refuses the rest.
     this.onMessage('lobby', (client) => {
@@ -227,12 +253,14 @@ export class MasinuteRoom extends Room<{ state: RoomState }> {
 
   onDrop(client: Client): void {
     setConnected(this.game, client.sessionId, false);
+    if (this.spectators.has(client.sessionId)) this.awaySpectators.add(client.sessionId);
     // Rejected when the window runs out (onLeave follows) or the room is shutting down.
     this.allowReconnection(client, RECONNECT_SECONDS).catch(() => undefined);
   }
 
   onReconnect(client: Client): void {
     setConnected(this.game, client.sessionId, true);
+    this.awaySpectators.delete(client.sessionId);
     // A reloaded tab numbers its inputs on from PlayerState.lastSeq, which may be below the last one
     // received; whatever the old connection still had queued is stale anyway.
     this.inputQueue.remove(client.sessionId);
@@ -243,6 +271,8 @@ export class MasinuteRoom extends Room<{ state: RoomState }> {
     this.pendingEvents.push(...leavePlayer(this.game, client.sessionId));
     this.inputQueue.remove(client.sessionId);
     this.spectators.delete(client.sessionId);
+    this.awaySpectators.delete(client.sessionId);
+    this.lastReactionTick.delete(client.sessionId);
     this.state.spectators = this.spectators.size;
   }
 
@@ -275,10 +305,18 @@ export class MasinuteRoom extends Room<{ state: RoomState }> {
     if (events.some((e) => e.type === 'matchEnd')) this.saveMatch();
   }
 
+  private beginMatch(id: string): void {
+    if (!startMatch(this.game, id)) return;
+    this.lobbyTimer?.clear();
+    this.inputQueue.clear();
+    this.activity.clear();
+  }
+
   /** In the lobby, spectators take the free places in the order they came (the first human becomes host). */
   private promoteSpectators(): void {
     if (this.game.phase !== 'lobby' || this.spectators.size === 0) return;
     for (const [id, name] of this.spectators) {
+      if (this.awaySpectators.has(id)) continue;
       if (!addPlayer(this.game, id, name).ok) break;
       this.spectators.delete(id);
     }

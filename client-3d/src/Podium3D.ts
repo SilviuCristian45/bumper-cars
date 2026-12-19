@@ -5,6 +5,8 @@ import { hexColor } from '@client/render/powerupInfo';
 import { reducedEffects } from '@client/settings';
 import { el } from '@client/ui/el';
 import { button, setText } from '@client/ui/html';
+import type { GameTransport } from '@client/net/GameTransport';
+import { RematchControls } from '@client/ui/RematchControls';
 import { AWARD_TEXT, recordsLine } from '@client/ui/matchEnd';
 import { carGeometry } from './Car';
 import { driverOf } from './drivers';
@@ -38,6 +40,7 @@ export interface PodiumOptions {
   /** Test URL options: no offline note, the button starts a new local match. */
   testMatch: boolean;
   onContinue: () => void;
+  rematch?: GameTransport | undefined;
 }
 
 interface Place {
@@ -57,6 +60,7 @@ export class Podium3D {
   private readonly records: HTMLElement;
   private readonly continueButton: HTMLButtonElement;
   private readonly waitText: HTMLElement;
+  private readonly rematch: RematchControls | null;
   private recordsShown: readonly NewRecord[] | null = null;
   private clock = 0;
   private nextVolley = 0;
@@ -107,6 +111,7 @@ export class Podium3D {
     this.continueButton = button(opts.testMatch ? 'Încă un meci' : 'Înapoi în lobby', () => opts.onContinue(), 'primary', 'medium');
     if (!isTouch) this.continueButton.textContent += ' (Enter)';
     this.waitText = el('p', { class: 'podium-wait', text: 'Așteaptă ca hostul să revină în lobby.' });
+    this.rematch = opts.rematch ? new RematchControls(opts.rematch) : null;
     this.panel = el('div', { class: 'podium-panel' }, [
       el('h2', { text: 'Gata meciul!' }),
       this.records,
@@ -114,6 +119,7 @@ export class Podium3D {
       this.awards(state),
       this.continueButton,
       this.waitText,
+      this.rematch?.root,
     ]);
     document.body.append(this.panel);
     this.update(state, [], 0);
@@ -148,8 +154,9 @@ export class Podium3D {
       this.records.classList.toggle('note', !this.opts.online);
     }
     const canContinue = this.opts.testMatch || state.hostId === this.opts.me;
-    this.continueButton.hidden = !canContinue;
-    this.waitText.hidden = canContinue;
+    this.continueButton.hidden = !!this.rematch || !canContinue;
+    this.waitText.hidden = !!this.rematch || canContinue;
+    this.rematch?.update(state);
   }
 
   dispose(): void {

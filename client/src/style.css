@@ -75,6 +75,110 @@ button {
   color: inherit;
 }
 
+/* Match messages and spectator actions shared by the 2D and 3D clients. */
+.match-callout,
+.match-watch,
+.match-reaction-feed,
+.rematch-overlay {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  max-width: calc(100vw - var(--sal) - var(--sar) - 24px);
+  text-align: center;
+}
+
+.match-callout {
+  top: calc(var(--sat) + 60px);
+  box-sizing: border-box;
+  width: max-content;
+  padding: 7px 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--yellow);
+  font-weight: bold;
+  pointer-events: none;
+}
+
+.match-callout.ring-warning {
+  border-color: var(--yellow);
+}
+
+.match-callout:empty,
+.match-reaction-feed:empty {
+  display: none;
+}
+
+.match-watch,
+.rematch-overlay {
+  bottom: calc(var(--sab) + 10px);
+  box-sizing: border-box;
+  width: max-content;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.watch-text,
+.rematch-status,
+.rematch-elimination {
+  margin-bottom: 5px;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.rematch-elimination {
+  color: var(--error);
+}
+
+.rematch-elimination:empty {
+  display: none;
+}
+
+.watch-buttons,
+.watch-reactions,
+.rematch-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.watch-buttons .btn {
+  min-width: 40px;
+  min-height: 36px;
+}
+
+.match-reaction-feed {
+  bottom: calc(var(--sab) + 75px);
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  gap: 4px;
+  color: var(--text-soft);
+  font-size: 0.85rem;
+  pointer-events: none;
+}
+
+.match-watch:not([hidden]) + .match-reaction-feed {
+  bottom: calc(var(--sab) + 96px);
+}
+
+.match-reaction-feed > div {
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+@media (max-height: 480px) {
+  .match-callout {
+    top: calc(var(--sat) + 42px);
+  }
+}
+
 /* ---------- ?tune panel ---------- */
 
 @media (min-width: 1000px) {

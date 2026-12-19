@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RING_RADIUS } from '@masinute/shared';
+import { reducedEffects } from '@client/settings';
 import type { Quality } from './settings3d';
 import { diamondPlate, hazardStripes } from './textures';
 import { CEILING_Y, LOST_DROP, PLATFORM_DEPTH, toWorld } from './coords';
@@ -18,7 +19,7 @@ export class Arena {
   private readonly liveFloor: THREE.Mesh;
   private readonly plate: THREE.Texture;
   private lastRadius = -1;
-  private readonly edge: THREE.Mesh;
+  private readonly edge: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private readonly wall: THREE.MeshBasicMaterial;
   private clock = 0;
   private readonly bulbs: THREE.InstancedMesh;
@@ -107,7 +108,7 @@ export class Arena {
     (this.net.material as THREE.LineBasicMaterial).opacity = below ? 0.3 : 0.06;
   }
 
-  update(dt: number, ringRadius: number): void {
+  update(dt: number, ringRadius: number, previewRadius = 0): void {
     const r = toWorld(ringRadius);
     if (r !== this.lastRadius) {
       this.lastRadius = r;
@@ -115,13 +116,18 @@ export class Arena {
       // The top's UVs span its diameter: keep one plate tile 48 units wide and fixed in the world as it shrinks.
       this.plate.repeat.set(r / 24, r / 24);
       this.plate.offset.set(-r / 48, -r / 48);
-      this.edge.visible = r < R - 0.5;
-      if (this.edge.visible) this.edge.scale.setScalar(r);
     }
 
     // The step's edge pulses red while the ring is closing in.
     this.clock += dt;
-    if (this.edge.visible) this.wall.color.setRGB(0.35 + 0.3 * Math.sin(this.clock * 6), 0.03, 0.08);
+    const preview = previewRadius > 0;
+    this.edge.visible = preview || r < R - 0.5;
+    if (this.edge.visible) {
+      this.edge.scale.setScalar(preview ? toWorld(previewRadius) : r);
+      this.edge.material.color.setHex(preview ? 0xffc15c : 0xff3355);
+      this.edge.material.opacity = preview && !reducedEffects() ? 0.58 + 0.32 * Math.sin(this.clock * 6) : 0.85;
+    }
+    if (r < R - 0.5) this.wall.color.setRGB(0.35 + 0.3 * Math.sin(this.clock * 6), 0.03, 0.08);
 
     // Chasing bulbs: every third one bright, stepping 6 times a second (only a color update).
     this.bulbClock += dt;

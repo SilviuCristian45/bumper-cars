@@ -52,6 +52,7 @@ export function createGameState(opts: CreateOptions): GameState {
     pu1X: 0,
     pu1Y: 0,
     pu1Ticks: 0,
+    specialRounds: false,
     players: {},
   };
 }
@@ -153,6 +154,10 @@ export function addPlayer(state: GameState, id: string, name: string, isBot = fa
     ghostFade: 0,
     driver: 0,
     idle: false,
+    lastHitOil: false,
+    outReason: '',
+    outBy: '',
+    rematchReady: false,
   };
   state.players[id] = player;
   if (!state.hostId && !isBot) state.hostId = id;
@@ -251,7 +256,9 @@ function nextHost(state: GameState): string {
 /** Marks a player as temporarily disconnected (they keep their place for reconnection). */
 export function setConnected(state: GameState, id: string, connected: boolean): void {
   const p = state.players[id];
-  if (p) p.connected = connected;
+  if (!p) return;
+  p.connected = connected;
+  if (!connected) p.rematchReady = false;
 }
 
 export function setRounds(state: GameState, byId: string, rounds: number): boolean {
@@ -275,6 +282,23 @@ export function setPowerupFreq(state: GameState, byId: string, level: number): b
   return true;
 }
 
+export function setSpecialRounds(state: GameState, byId: string, on: boolean): boolean {
+  if (byId !== state.hostId || state.phase !== 'lobby' || typeof on !== 'boolean') return false;
+  state.specialRounds = on;
+  return true;
+}
+
+export function setRematchReady(state: GameState, id: string, ready: boolean): void {
+  const p = state.players[id];
+  if (state.phase === 'finished' && p?.connected && !p.isBot && !p.left) p.rematchReady = ready;
+}
+
+export function canRematch(state: Readonly<GameState>, byId: string): boolean {
+  if (!byId || state.hostId !== byId || state.phase !== 'finished') return false;
+  const players = Object.values(state.players).filter((p) => !p.left);
+  return players.length >= MIN_PLAYERS_TO_START && players.every((p) => p.isBot || (p.connected && p.rematchReady));
+}
+
 export function canStart(state: GameState, byId: string): boolean {
   return (
     byId === state.hostId && state.phase === 'lobby' && Object.keys(state.players).length >= MIN_PLAYERS_TO_START
@@ -293,6 +317,7 @@ export function startMatch(state: GameState, byId: string): boolean {
     p.bumps = 0;
     p.pickups = 0;
     p.giantKnockouts = 0;
+    p.rematchReady = false;
   }
   state.round = 1;
   startRound(state);
@@ -347,6 +372,9 @@ export function startRound(state: GameState): void {
     p.slideTicks = 0;
     p.lastHitBy = '';
     p.lastHitTick = 0;
+    p.lastHitOil = false;
+    p.outReason = '';
+    p.outBy = '';
     p.effect = 0;
     p.effectTicks = 0;
     p.confusedTicks = 0;

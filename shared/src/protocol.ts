@@ -1,5 +1,5 @@
 import { TICK_RATE } from './constants';
-import type { GameEvent } from './types';
+import type { GameEvent, SpectatorReaction } from './types';
 
 // Wire contract between the Colyseus room (/server) and ColyseusTransport (/client).
 
@@ -14,10 +14,14 @@ export type ClientMessage =
   | { type: 'botLevel'; level: number } // host, lobby: level for bots added from now on
   | { type: 'powerups'; on: boolean } // host, lobby: power-ups on the ring or not
   | { type: 'powerupFreq'; level: number } // host, lobby: how often they appear, 1..5
+  | { type: 'specialRounds'; on: boolean } // host, lobby
   | { type: 'setBotLevel'; botId: string; level: number } // host, lobby: one bot's level
   | { type: 'driver'; driver: number } // anyone, lobby: own character in the 3D driver seat, 0..DRIVER_COUNT
   | { type: 'start' } // host: lobby -> round 1
   | { type: 'lobby' } // host: finished -> back to the lobby ("Încă un meci")
+  | { type: 'rematchReady'; ready: boolean }
+  | { type: 'rematch' } // host, once every human racer is ready
+  | { type: 'reaction'; reaction: SpectatorReaction }
   | { type: 'skipRound' } // host, only while onlyBotsAlive
   | { type: 'ping'; t: number }; // answered with MSG_PONG carrying the same t
 
@@ -43,6 +47,8 @@ export interface Pong {
 
 /** Watching a room without a car (joined mid-match or into a full room), besides the MAX_PLAYERS cars. */
 export const MAX_SPECTATORS = 6;
+export const SPECTATOR_REACTIONS = ['horn', 'applause', 'niceHit'] as const satisfies readonly SpectatorReaction[];
+export const REACTION_COOLDOWN_TICKS = 4 * TICK_RATE;
 
 /** Error codes the room rejects joins/creates with (Colyseus ServerError codes). */
 export const ERR_SERVER_FULL = 4001; // too many rooms on the server

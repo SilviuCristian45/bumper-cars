@@ -13,6 +13,8 @@ import {
   TUNING,
   applyGameTuning,
   countdownSeconds,
+  carRadius,
+  shrinkPreviewRadius,
   fightTicks,
   type GameEvent,
   type GameState,
@@ -44,6 +46,7 @@ import { fullscreenOnFirstTap } from '../ui/fullscreen';
 import { requireLandscape } from '../ui/orientation';
 import { notifyPresence } from '../ui/presence';
 import { Podium } from '../ui/Podium';
+import { MatchExperience } from '../ui/MatchExperience';
 import { TextButton } from '../ui/TextButton';
 import type { LobbySceneData } from './LobbyScene';
 import type { MenuSceneData } from './MenuScene';
@@ -91,6 +94,8 @@ export class GameScene extends Phaser.Scene {
   private banner!: Phaser.GameObjects.Text;
   private overlayBg!: Phaser.GameObjects.Rectangle;
   private overlayText!: Phaser.GameObjects.Text;
+  private experience!: MatchExperience;
+  private watchedCar!: Phaser.GameObjects.Graphics;
 
   constructor() {
     super('game');
@@ -128,6 +133,8 @@ export class GameScene extends Phaser.Scene {
     // The fullscreen icon sits on the round-info side, away from the scores.
     document.body.classList.toggle('chrome-left', leftHanded);
     this.createOverlays();
+    this.experience = new MatchExperience(this.transport);
+    this.watchedCar = this.add.graphics().setDepth(DEPTH.fx);
     this.createButtons(leftHanded);
     this.connection = new ConnectionBanner(sceneLifetime(this), (message) => {
       const data: MenuSceneData = { message };
@@ -169,6 +176,7 @@ export class GameScene extends Phaser.Scene {
       this.input.keyboard!.clearCaptures();
       this.tune?.destroy();
       this.podium?.destroy();
+      this.experience.dispose();
       for (const car of this.cars.values()) car.destroy();
       this.game.events.off(Phaser.Core.Events.HIDDEN, this.onHidden, this);
     });
@@ -199,9 +207,14 @@ export class GameScene extends Phaser.Scene {
     if (me) this.touch?.setBoostReady(1 - me.boostCooldown / BOOST_COOLDOWN_TICKS);
 
     this.view = this.transport.view();
-    this.arena.update(time, this.view.ringRadius / FP);
+    const watched = this.experience.update(state, !!this.confirm || this.transport.isPaused());
+    this.arena.update(time, this.view.ringRadius / FP, shrinkPreviewRadius(state) / FP);
     this.powerups.update(state, time);
     this.syncCars(state, time);
+    this.watchedCar.clear();
+    const target = watched ? state.players[watched] : undefined;
+    const pos = target ? this.screenPos(target.id) : undefined;
+    if (target && pos) this.watchedCar.lineStyle(3, 0x9deaff, 0.9).strokeCircle(pos.x, pos.y, carRadius(target) / FP + 7);
     this.hud.update(state, this.transport.playerId);
     this.syncCountdown(state);
     this.syncOverlay(state);
@@ -235,6 +248,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleEvents(events: GameEvent[]): void {
+    this.experience.onEvents(events);
     const state = this.transport.getState();
     const meId = this.transport.playerId;
     for (const e of events) {
@@ -412,10 +426,8 @@ export class GameScene extends Phaser.Scene {
     this.overlayBg.setVisible(text !== '');
     if (text) this.overlayBg.setSize(Math.max(420, this.overlayText.width + 60), this.overlayText.height + 50);
 
-    const out = state.phase === 'playing' && me && !me.alive && !text;
-    // A spectator (joined mid-match or into a full room) has no car: the whole ring is in view anyway.
-    const spectator = !me && state.phase !== 'finished' && !text;
-    this.banner.setText(spectator ? 'Ești spectator. Intri și tu din meciul următor.' : out ? 'Ai ieșit din ring! Privești runda.' : '');
+    const out = !this.transport.online && state.phase === 'playing' && me && !me.alive && !text;
+    this.banner.setText(out ? 'Ai ieșit din ring! Privești runda.' : '');
   }
 
   /** The podium takes over the screen once the match is over (fanfare on arrival). */
@@ -432,6 +444,7 @@ export class GameScene extends Phaser.Scene {
     this.podium = new Podium(this, state, {
       me: this.transport.playerId,
       online: this.transport.online,
+      rematch: this.transport.online ? this.transport : undefined,
       testMatch: !!this.data_.newMatch,
       depth: DEPTH.podium,
       onContinue: () => this.onContinue(),
@@ -463,7 +476,7 @@ export class GameScene extends Phaser.Scene {
       if (next) {
         this.transport.dispose();
         this.scene.restart(next());
-      } else if (state.hostId === this.transport.playerId) {
+      } else if (!this.transport.online && state.hostId === this.transport.playerId) {
         // Back in the lobby phase, update() hands over to the lobby scene.
         this.transport.send({ type: 'lobby' });
       }
