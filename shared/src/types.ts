@@ -1,3 +1,5 @@
+import type { ArenaMap } from './arenaMap';
+
 // Game state is flat and serializable so it maps directly onto @colyseus/schema:
 // players -> MapSchema, everything else plain numbers/strings. Every number is an integer.
 
@@ -109,6 +111,7 @@ export interface GameState {
   pu1Y: number;
   pu1Ticks: number;
   specialRounds: boolean;
+  arenaMap: ArenaMap;
   players: Record<string, PlayerState>;
 }
 

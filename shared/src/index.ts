@@ -12,6 +12,7 @@ export * from './powerups';
 export * from './awards';
 export * from './sim';
 export * from './roundRules';
+export * from './arenaMap';
 export * from './bot';
 export * from './runner';
 export * from './roomCode';

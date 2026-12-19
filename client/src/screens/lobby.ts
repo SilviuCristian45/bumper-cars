@@ -1,4 +1,5 @@
 import {
+  ARENA_MAPS,
   BOT_LEVELS,
   canStart,
   MAX_PLAYERS,
@@ -52,6 +53,7 @@ export class LobbyScreen {
   private freqText!: HTMLElement;
   private specialRoundsButton: HTMLButtonElement | undefined;
   private specialRoundsHint: HTMLElement | undefined;
+  private arenaSelect!: HTMLSelectElement;
   private addBotButton!: HTMLButtonElement;
   private removeBotButton!: HTMLButtonElement;
   private startButton!: HTMLButtonElement;
@@ -154,6 +156,13 @@ export class LobbyScreen {
     });
     this.freqSlider.addEventListener('input', () => this.transport.send({ type: 'powerupFreq', level: Number(this.freqSlider.value) }));
     this.freqText = el('div', { class: 'freq-text' });
+    this.arenaSelect = el('select', { attrs: { 'aria-label': 'Hartă' } }, ARENA_MAPS.map((map) =>
+      el('option', { text: map === 'winter' ? 'Poiana de Crăciun' : 'Bâlciul clasic', attrs: { value: map } }),
+    ));
+    this.arenaSelect.addEventListener('change', () => {
+      const map = ARENA_MAPS.find((option) => option === this.arenaSelect.value);
+      if (map) this.transport.send({ type: 'arenaMap', map });
+    });
     if (this.transport.online) {
       this.specialRoundsButton = button('Runde speciale', () => {
         this.transport.send({ type: 'specialRounds', on: !this.transport.getState().specialRounds });
@@ -166,6 +175,7 @@ export class LobbyScreen {
     this.hint = el('div', { class: 'hint' });
     const leave = button('Ieși din joc', () => this.leave(), 'secondary', 'small');
     return el('div', { class: 'lobby-side' }, [
+      el('label', { class: 'arena-picker' }, [el('span', { class: 'label', text: 'Hartă' }), this.arenaSelect]),
       el('div', { class: 'label', text: 'Runde' }),
       el('div', { class: 'btn-row' }, this.roundButtons),
       el('div', { class: 'label', text: 'Power-up-uri' }),
@@ -220,6 +230,8 @@ export class LobbyScreen {
   private syncControls(state: Readonly<GameState>): void {
     const me = this.transport.playerId;
     const isHost = state.hostId === me;
+    this.arenaSelect.disabled = !isHost;
+    if (this.arenaSelect.value !== state.arenaMap) this.arenaSelect.value = state.arenaMap;
     if (this.specialRoundsButton && this.specialRoundsHint) {
       const on = state.specialRounds;
       this.specialRoundsButton.disabled = !isHost;

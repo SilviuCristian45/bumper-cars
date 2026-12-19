@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CAR_RADIUS, FP, MAX_PLAYERS, PLAYER_COLORS, POWERUP_KINDS } from '@masinute/shared';
+import { CAR_RADIUS, FP, MAX_PLAYERS, PLAYER_COLORS } from '@masinute/shared';
 import { ARENA_R, RIM_W } from './layout';
 import { drawOilPuddle, OIL_TEX, POWERUP_DRAW, POWERUP_TEX } from './powerupTextures';
 
@@ -29,7 +29,7 @@ export function ensureTextures(scene: Phaser.Scene): void {
   for (let slot = 0; slot < MAX_PLAYERS; slot++) {
     add(scene, TEX.car(slot), CAR_TEX, CAR_TEX, (g) => drawCar(g, PLAYER_COLORS[slot]!));
   }
-  for (const kind of POWERUP_KINDS) add(scene, TEX.powerup(kind), POWERUP_TEX, POWERUP_TEX, POWERUP_DRAW[kind]!);
+  for (const [kind, draw] of Object.entries(POWERUP_DRAW)) add(scene, TEX.powerup(Number(kind)), POWERUP_TEX, POWERUP_TEX, draw);
   add(scene, TEX.oil, OIL_TEX, OIL_TEX, drawOilPuddle);
 }
 

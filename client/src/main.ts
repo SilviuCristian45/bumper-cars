@@ -43,6 +43,7 @@ function quickStart(): GameSceneData {
       rounds: ROUND_OPTIONS.includes(rounds) ? rounds : DEFAULT_ROUNDS,
       powerups: quickPowerups,
       powerupFreq: quickPowerupFreq,
+      arenaMap: params.get('map') === 'winter' ? 'winter' : 'classic',
       seed: params.get('seed') ?? Math.random().toString(36).slice(2),
       autoStart: true,
     }),

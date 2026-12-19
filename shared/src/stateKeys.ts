@@ -31,6 +31,7 @@ export const GAME_STATE_KEYS = [
   'pu1Y',
   'pu1Ticks',
   'specialRounds',
+  'arenaMap',
 ] as const satisfies readonly Exclude<keyof GameState, 'players'>[];
 
 export const PLAYER_STATE_KEYS = [

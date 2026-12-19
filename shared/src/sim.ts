@@ -16,6 +16,7 @@ import {
 import { clamp, idiv } from './fixed';
 import { computeStandings, sortedPlayers, startRound } from './match';
 import { collide, driveCar, isOutside } from './physics';
+import { onWinterIce } from './arenaMap';
 import { powerupsAfterCollide, powerupsBeforeDrive, rescue } from './powerups';
 import { ROUND_SHRINK, roundVariant, type RoundVariant } from './roundRules';
 import type { GameEvent, GameState, PlayerInput, PlayerState, RoundOutcome } from './types';
@@ -117,15 +118,15 @@ export function step(state: GameState): GameEvent[] {
         events.push({ type: 'boost', playerId: p.id });
       }
     }
-    driveCar(p, oiled.has(p.id));
+    driveCar(p, oiled.has(p.id), state.arenaMap === 'winter' && onWinterIce(p.x, p.y, state.ringRadius));
   }
   for (let i = 0; i < racing.length; i++) {
     for (let j = i + 1; j < racing.length; j++) collide(racing[i]!, racing[j]!, state.tick, events);
   }
   powerupsAfterCollide(state, players, events);
   for (const p of racing) {
-    if (isOutside(p, state.ringRadius) && !rescue(state, p, events)) {
-      eliminate(state, p, state.ringRadius < previousRadius && !isOutside(p, previousRadius), events);
+    if (isOutside(p, state.ringRadius, state.arenaMap) && !rescue(state, p, events)) {
+      eliminate(state, p, state.ringRadius < previousRadius && !isOutside(p, previousRadius, state.arenaMap), events);
     }
   }
 

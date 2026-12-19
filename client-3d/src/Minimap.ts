@@ -1,16 +1,20 @@
 import * as THREE from 'three';
 import {
   ANGLE_STEPS,
+  ARENA_RADIUS_PX,
   PLAYER_COLORS,
   POWERUP_BLINK_TICKS,
   PU_GHOST,
   RING_RADIUS,
   TICK_RATE,
   TUNING,
+  WINTER_ICE,
+  WINTER_OUTLINE,
   carRadius,
   livePowerups,
   sortedPlayers,
   type GameState,
+  type ArenaMap,
 } from '@masinute/shared';
 import { isTouch } from '@client/device';
 import type { RenderView } from '@client/net/view';
@@ -26,6 +30,15 @@ const PAD = 5;
 const ICON = isTouch ? 15 : 20;
 /** Cars are drawn at least this big (CSS pixels, radius) so they read at a glance. */
 const MIN_CAR = isTouch ? 3.5 : 4.5;
+
+function traceArena(g: CanvasRenderingContext2D, radius: number, map: ArenaMap): void {
+  g.beginPath();
+  if (map === 'winter') {
+    const s = radius / ARENA_RADIUS_PX;
+    for (const [x, y] of WINTER_OUTLINE) g.lineTo(x * s, y * s);
+    g.closePath();
+  } else g.arc(0, 0, radius, 0, Math.PI * 2);
+}
 
 /**
  * The ring seen from above in a corner: the live floor (shrinking with the ring), oil puddles, the power-ups
@@ -78,18 +91,26 @@ export class Minimap {
 
     const full = RING_RADIUS;
     g.fillStyle = 'rgba(70, 52, 96, 0.55)';
-    g.beginPath();
-    g.arc(0, 0, full, 0, Math.PI * 2);
+    traceArena(g, full, state.arenaMap);
     g.fill();
     const ring = view.ringRadius;
     const shrunk = ring < full - 1;
-    g.fillStyle = 'rgba(150, 140, 175, 0.5)';
-    g.beginPath();
-    g.arc(0, 0, ring, 0, Math.PI * 2);
+    const winter = state.arenaMap === 'winter';
+    g.fillStyle = winter ? 'rgba(140, 213, 227, 0.64)' : 'rgba(150, 140, 175, 0.5)';
+    traceArena(g, ring, state.arenaMap);
     g.fill();
     g.lineWidth = (shrunk ? 2 : 1.5) / scale;
     g.strokeStyle = shrunk ? '#ff4d5e' : 'rgba(255, 209, 102, 0.8)';
     g.stroke();
+    if (winter) {
+      const s = ring / ARENA_RADIUS_PX;
+      g.fillStyle = '#427bb8';
+      for (const { x, y, rx, ry } of WINTER_ICE) {
+        g.beginPath();
+        g.ellipse(x * s, y * s, rx * s, ry * s, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
 
     const players = sortedPlayers(state as GameState);
     g.fillStyle = 'rgba(20, 8, 34, 0.85)';

@@ -6,6 +6,7 @@ import {
   generateRoomCode,
   removeBot,
   runTick,
+  setArenaMap,
   setBotLevel,
   setDriver,
   setDefaultBotLevel,
@@ -15,6 +16,7 @@ import {
   skipBotRound,
   startMatch,
   TICK_MS,
+  type ArenaMap,
   type GameEvent,
   type GameState,
   type NewRecord,
@@ -34,6 +36,7 @@ export interface LocalOptions {
   powerups?: boolean;
   /** How often power-ups appear, 1..5 (default: as in a new room). */
   powerupFreq?: number;
+  arenaMap?: ArenaMap;
   seed: string;
   /** The player's character in the 3D driver seat (0 = plain driver). */
   driver?: number;
@@ -69,6 +72,7 @@ export class LocalTransport implements GameTransport {
     setRounds(this.state, this.playerId, opts.rounds);
     if (opts.powerups !== undefined) setPowerups(this.state, this.playerId, opts.powerups);
     if (opts.powerupFreq !== undefined) setPowerupFreq(this.state, this.playerId, opts.powerupFreq);
+    if (opts.arenaMap) setArenaMap(this.state, this.playerId, opts.arenaMap);
     if (opts.autoStart) startMatch(this.state, this.playerId);
   }
 
@@ -91,6 +95,7 @@ export class LocalTransport implements GameTransport {
     else if (msg.type === 'powerups') setPowerups(this.state, this.playerId, msg.on);
     else if (msg.type === 'driver') setDriver(this.state, this.playerId, msg.driver);
     else if (msg.type === 'powerupFreq') setPowerupFreq(this.state, this.playerId, msg.level);
+    else if (msg.type === 'arenaMap') setArenaMap(this.state, this.playerId, msg.map);
     else if (msg.type === 'start') startMatch(this.state, this.playerId);
     else if (msg.type === 'lobby') backToLobby(this.state, this.playerId);
     else if (msg.type === 'skipRound') this.skipRound();

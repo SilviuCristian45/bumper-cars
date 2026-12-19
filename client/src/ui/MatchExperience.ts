@@ -86,7 +86,8 @@ export class MatchExperience {
     const remaining = ticksUntilShrink(state);
     const warning = playing && remaining > 0 && remaining <= 3 * TICK_RATE;
     const rule = variant === 'chaos' ? 'Bâlci haotic · mai multe power-up-uri, ringul se strânge devreme'
-      : variant === 'duel' ? 'Duel curat · fără power-up-uri, ringul se strânge rapid' : '';
+      : variant === 'duel' ? 'Duel curat · fără power-up-uri, ringul se strânge rapid'
+        : state.arenaMap === 'winter' && state.round === 1 ? 'Poiana de Crăciun · zonele albastre alunecă' : '';
     const text = warning ? `Ringul se strânge în ${Math.ceil(remaining / TICK_RATE)}…`
       : playing && state.roundTick <= COUNTDOWN_TICKS ? rule : '';
     this.callout.classList.toggle('ring-warning', warning);

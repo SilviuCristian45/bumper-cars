@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CAR_RADIUS, carRadius, FP, TICK_RATE, livePowerups, POWERUP_RADIUS, sortedPlayers, TUNING, type BotThought, type GameState } from '@masinute/shared';
+import { CAR_RADIUS, carRadius, FP, RING_RADIUS, TICK_RATE, livePowerups, POWERUP_RADIUS, sortedPlayers, TUNING, WINTER_OUTLINE, type BotThought, type GameState } from '@masinute/shared';
 import type { NetStats } from '../net/GameTransport';
 import { ARENA_CX, ARENA_CY, ARENA_R, DEPTH, FONT, GAME_H, toScreenX, toScreenY } from '../render/layout';
 import { POWERUP_INFO } from '../render/powerupInfo';
@@ -41,7 +41,10 @@ export class DebugOverlay {
     const g = this.gfx;
     g.clear();
     g.lineStyle(1, 0x00ff9c, 0.35);
-    g.strokeCircle(ARENA_CX, ARENA_CY, state.ringRadius / FP);
+    if (state.arenaMap === 'winter') {
+      const s = state.ringRadius / RING_RADIUS;
+      g.strokePoints(WINTER_OUTLINE.map(([x, y]) => ({ x: ARENA_CX + x * s, y: ARENA_CY + y * s })), true);
+    } else g.strokeCircle(ARENA_CX, ARENA_CY, state.ringRadius / FP);
     const used = new Set<string>();
     // Power-ups: pickup reach, and each live oil puddle's slippery disc.
     for (const item of livePowerups(state)) {

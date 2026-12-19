@@ -22,6 +22,7 @@ export function localOptions(): LocalOptions {
     rounds: ROUND_OPTIONS.includes(rounds) ? rounds : DEFAULT_ROUNDS,
     powerups: params.get('powerups') !== '0',
     powerupFreq: params.has('pufreq') ? Number(params.get('pufreq')) : undefined,
+    arenaMap: params.get('map') === 'winter' ? 'winter' : 'classic',
     seed: params.get('seed') ?? Math.random().toString(36).slice(2),
     driver: getDriver(),
     autoStart: true,

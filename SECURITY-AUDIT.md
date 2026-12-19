@@ -1,5 +1,7 @@
 # Audit de securitate: Mașinuțe de Bâlci
 
+Evaluarea curentă și scorul proiectului sunt în [auditul din 19 decembrie 2026](SECURITY-AUDIT-2026-12-19.md).
+
 Data: 2026-11-20. Versiune auditată: commit `50f1a45` (Stage 6). Faza 1: doar citire de cod și verificări **locale**
 (un server pornit pe `127.0.0.1:2570`, nimic pe VPS). Nicio modificare de cod în faza asta.
 

@@ -30,6 +30,7 @@ import { TouchInput } from '../input/TouchInput';
 import type { GameTransport } from '../net/GameTransport';
 import type { RenderView } from '../net/view';
 import { Arena } from '../render/Arena';
+import { WinterArena } from '../render/WinterArena';
 import { CarView } from '../render/CarView';
 import { playSfx, type SfxName } from '../audio/sfx';
 import { bumpSparks, boostPuff, outBurst, powerupSparkle, shockwave } from '../render/fx';
@@ -75,7 +76,7 @@ export class GameScene extends Phaser.Scene {
   private debug?: DebugOverlay;
   private tune?: TunePanel;
   private unsubscribe?: () => void;
-  private arena!: Arena;
+  private arena!: Arena | WinterArena;
   private powerups!: PowerupLayer;
   private hud!: Hud;
   private connection!: ConnectionBanner;
@@ -125,8 +126,9 @@ export class GameScene extends Phaser.Scene {
     requireLandscape(sceneLifetime(this));
     keepScreenOn(sceneLifetime(this));
     const disarmFullscreen = fullscreenOnFirstTap();
-    this.cameras.main.setBackgroundColor('#120a24');
-    this.arena = new Arena(this);
+    const winter = this.transport.getState().arenaMap === 'winter';
+    this.cameras.main.setBackgroundColor(winter ? '#10263a' : '#120a24');
+    this.arena = winter ? new WinterArena(this) : new Arena(this);
     this.powerups = new PowerupLayer(this);
     const leftHanded = isTouch && getSetting('leftHanded');
     this.hud = new Hud(this, leftHanded);

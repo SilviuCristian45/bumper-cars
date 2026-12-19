@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { MAX_SPEED, PLAYER_COLORS, RING_RADIUS, type PlayerState } from '@masinute/shared';
+import { FP, MAX_SPEED, PLAYER_COLORS, RING_RADIUS, outsideArena, type ArenaMap, type PlayerState } from '@masinute/shared';
 import type { Pose } from '@client/net/view';
 import type { Quality } from './settings3d';
 import { ease, headingToYaw, LOST_DROP, speedToWorld, toWorld } from './coords';
@@ -128,13 +128,13 @@ export class CarView {
     this.hopV = Math.max(this.hopV, Math.min(120, 25 + strength * 90));
   }
 
-  update(p: Readonly<PlayerState>, pose: Pose | undefined, dt: number): void {
+  update(p: Readonly<PlayerState>, pose: Pose | undefined, dt: number, map: ArenaMap): void {
     if (p.alive && !this.wasAlive) this.fall = null; // new round
     if (!p.alive && this.wasAlive) this.startFall(p, pose);
     this.wasAlive = p.alive;
 
     if (this.fall) {
-      this.updateFall(dt);
+      this.updateFall(dt, map);
       return;
     }
     this.hidden = !p.alive;
@@ -198,21 +198,22 @@ export class CarView {
     this.fall = { t: 0, x, y: this.hop, z, vx, vy: 40, vz, spin, landedAt: -1 };
   }
 
-  private updateFall(dt: number): void {
+  private updateFall(dt: number, map: ArenaMap): void {
     const f = this.fall!;
     f.t += dt;
     f.x += f.vx * dt;
     f.z += f.vz * dt;
     // Rolls on the floor until past the platform's edge, then drops.
-    const r = Math.hypot(f.x, f.z);
-    const onPlatform = r < toWorld(RING_RADIUS) && f.y >= 0 && f.t < 0.15;
+    const x = Math.round(f.x * FP);
+    const y = Math.round(f.z * FP);
+    const onPlatform = !outsideArena(x, y, RING_RADIUS, map) && f.y >= 0 && f.t < 0.15;
     if (f.landedAt < 0 && !onPlatform) {
       f.vy -= FALL_GRAVITY * dt;
       f.y += f.vy * dt;
       this.body.rotation.x += f.spin.x * dt;
       this.body.rotation.z += f.spin.z * dt;
       // Out because the ring shrank: the car drops into the lost floor's trench instead of the void...
-      if (r < toWorld(RING_RADIUS) - 2 && f.y <= -LOST_DROP) {
+      if (!outsideArena(x, y, RING_RADIUS - 2 * FP, map) && f.y <= -LOST_DROP) {
         f.y = -LOST_DROP;
         f.landedAt = f.t;
       }

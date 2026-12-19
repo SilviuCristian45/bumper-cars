@@ -868,6 +868,24 @@
   gap: 14px;
 }
 
+.arena-picker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+
+.arena-picker select {
+  max-width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #281745;
+  color: var(--text);
+  font: inherit;
+}
+
 .btn-row {
   display: flex;
   gap: 12px;

@@ -3,6 +3,7 @@ import { Room, ServerError, type AuthContext, type Client, type Delayed } from '
 import {
   addBot,
   addPlayer,
+  ARENA_MAPS,
   backToLobby,
   canRematch,
   CLOSE_LOBBY_IDLE,
@@ -27,6 +28,7 @@ import {
   removeBot,
   ROOM_CODE_ALPHABET,
   runTick,
+  setArenaMap,
   setBotLevel,
   setConnected,
   setDefaultBotLevel,
@@ -174,6 +176,10 @@ export class MasinuteRoom extends Room<{ state: RoomState }> {
     });
     this.onMessage('specialRounds', (client, msg: { on?: unknown }) => {
       if (typeof msg?.on === 'boolean') setSpecialRounds(this.game, client.sessionId, msg.on);
+    });
+    this.onMessage('arenaMap', (client, msg: { map?: unknown }) => {
+      const map = ARENA_MAPS.find((option) => option === msg?.map);
+      if (map) setArenaMap(this.game, client.sessionId, map);
     });
     this.onMessage('driver', (client, msg: { driver?: unknown }) => {
       if (typeof msg?.driver === 'number') setDriver(this.game, client.sessionId, msg.driver);

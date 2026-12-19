@@ -115,7 +115,7 @@ export class CarLayer {
         this.group.add(car.root);
         this.addLabels(p, car);
       }
-      car.update(p, view.poses.get(p.id), dt);
+      car.update(p, view.poses.get(p.id), dt, state.arenaMap);
 
       // Fantomă: see-through on your own screen; invisible to others but for a shimmer every second,
       // flickering for everyone in its last second.
@@ -133,7 +133,7 @@ export class CarLayer {
       const visible = !car.hidden && !ghostHidden;
       car.root.visible = visible;
 
-      this.drawExtras(i, car, p.boostTicks > 0, visible);
+      this.drawExtras(i, car, p.boostTicks > 0, visible, state.arenaMap === 'classic');
       this.syncLabels(p, car);
       i++;
     }
@@ -146,15 +146,15 @@ export class CarLayer {
   }
 
   /** Antenna pole from its mount up to the ceiling (leaning with the car), its spark, shadow and boost flames. */
-  private drawExtras(i: number, car: CarView, boosting: boolean, visible: boolean): void {
+  private drawExtras(i: number, car: CarView, boosting: boolean, visible: boolean, ceiling: boolean): void {
     if (!visible) {
       this.hideExtras(i);
       return;
     }
     car.root.updateMatrixWorld();
     this.base.copy(ANTENNA_BASE).applyMatrix4(car.body.matrixWorld);
-    if (car.falling) {
-      this.tip.copy(ANTENNA_BASE).setY(ANTENNA_BASE.y + 60).applyMatrix4(car.body.matrixWorld);
+    if (car.falling || !ceiling) {
+      this.tip.copy(ANTENNA_BASE).setY(ANTENNA_BASE.y + (ceiling ? 60 : 21)).applyMatrix4(car.body.matrixWorld);
     } else {
       // The tip slides along the net: it trails the mount by the car's lean.
       this.tip.set(this.base.x, CEILING_Y, this.base.z);
@@ -167,7 +167,7 @@ export class CarLayer {
 
     // Flickering spark where the antenna touches the net.
     const flick = Math.sin(this.clock * 37 + i * 11) + Math.sin(this.clock * 23 + i * 5);
-    if (!car.falling && flick > -0.6) this.antennaSparks.set(i, this.tip.x, this.tip.y - 1, this.tip.z);
+    if (ceiling && !car.falling && flick > -0.6) this.antennaSparks.set(i, this.tip.x, this.tip.y - 1, this.tip.z);
     else this.antennaSparks.hide(i);
 
     if (boosting && !car.falling) {

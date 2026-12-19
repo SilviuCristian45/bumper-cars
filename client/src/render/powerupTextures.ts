@@ -1,4 +1,7 @@
-import { OIL_RADIUS, FP, PU_GHOST, PU_HORN, PU_LIFEBUOY, PU_MICI, PU_OIL, PU_PROTEIN, PU_SODA, PU_SPRINGS, PU_TUICA } from '@masinute/shared';
+import {
+  OIL_RADIUS, FP, PU_GHOST, PU_HORN, PU_LIFEBUOY, PU_MICI, PU_OIL, PU_PROTEIN, PU_SODA, PU_SPRINGS, PU_TUICA,
+  PU_WINTER_BELL, PU_WINTER_CHAINS, PU_WINTER_COOKIE,
+} from '@masinute/shared';
 
 // The power-up icons and the oil puddle, drawn with the 2D canvas API like every other texture.
 // Each icon sits on a dark round token with a colored rim, so it reads on the metal floor.
@@ -272,7 +275,78 @@ export const POWERUP_DRAW: Record<number, Draw> = {
     g.ellipse(26, 31, 2.4, 2, 0, 0, Math.PI * 2);
     g.fill();
   },
+  [PU_WINTER_CHAINS]: (g) => {
+    token(g, '#7ce6ff', '#132c41');
+    g.save();
+    g.translate(26, 26);
+    g.rotate(-0.56);
+    g.lineWidth = 3.5;
+    g.strokeStyle = '#d7f4ff';
+    for (const x of [-10, 0, 10]) {
+      g.beginPath();
+      g.ellipse(x, 0, 6, 8, x === 0 ? Math.PI / 2 : 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.restore();
+  },
+  [PU_WINTER_BELL]: (g) => {
+    token(g, '#ffcd6b', '#362039');
+    g.fillStyle = '#e85e6c';
+    g.fillRect(22, 12, 8, 6);
+    g.fillStyle = '#ed9c42';
+    g.beginPath();
+    g.arc(26, 37, 4, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#ffdb72';
+    g.beginPath();
+    g.moveTo(14, 34);
+    g.quadraticCurveTo(19, 30, 19, 24);
+    g.quadraticCurveTo(26, 9, 33, 24);
+    g.quadraticCurveTo(33, 30, 38, 34);
+    g.closePath();
+    g.fill();
+  },
+  [PU_WINTER_COOKIE]: (g) => {
+    token(g, '#ffa883', '#3d2031');
+    drawGingerbread(g, 26, 27, 1);
+  },
 };
+
+/** Iced gingerbread figure used on the pickup and as a winter arena decoration. */
+export function drawGingerbread(g: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
+  g.save();
+  g.translate(x, y);
+  g.scale(scale, scale);
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.strokeStyle = '#e6a267';
+  g.lineWidth = 8;
+  g.beginPath();
+  g.moveTo(-10, -1);
+  g.lineTo(0, 3);
+  g.lineTo(10, -1);
+  g.moveTo(-6, 13);
+  g.lineTo(0, 4);
+  g.lineTo(6, 13);
+  g.stroke();
+  g.fillStyle = '#e6a267';
+  g.beginPath();
+  g.arc(0, -8, 7, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#fff4dc';
+  for (const [dx, dy] of [[-2.5, -9], [2.5, -9], [0, -4], [-8, 0], [8, 0]] as const) {
+    g.beginPath();
+    g.arc(dx, dy, 1.15, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = '#ed6571';
+  for (const dy of [1.5, 6]) {
+    g.beginPath();
+    g.arc(0, dy, 1.65, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+}
 
 /** The slick, irregular puddle left on the floor (drawn for OIL_RADIUS). */
 export function drawOilPuddle(g: CanvasRenderingContext2D): void {

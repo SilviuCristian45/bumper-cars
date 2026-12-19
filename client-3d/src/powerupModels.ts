@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PU_GHOST, PU_HORN, PU_LIFEBUOY, PU_MICI, PU_OIL, PU_PROTEIN, PU_SODA, PU_SPRINGS, PU_TUICA } from '@masinute/shared';
+import {
+  PU_GHOST, PU_HORN, PU_LIFEBUOY, PU_MICI, PU_OIL, PU_PROTEIN, PU_SODA, PU_SPRINGS, PU_TUICA,
+  PU_WINTER_BELL, PU_WINTER_CHAINS, PU_WINTER_COOKIE,
+} from '@masinute/shared';
 import { painted, solid, type Paint } from './paint';
+import { gingerbread } from './winterProps';
 
 // One small low-poly model per power-up kind, after the 2D icons (powerupTextures.ts), so they read
 // by shape and not only by color. Each is one merged vertex-colored geometry, about 24 units across,
@@ -140,6 +144,18 @@ const BUILDERS: Record<number, () => THREE.BufferGeometry[]> = {
   [PU_SODA]: soda,
   [PU_PROTEIN]: protein,
   [PU_GHOST]: ghost,
+  [PU_WINTER_CHAINS]: () => [-9, 0, 9].map((x, i) =>
+    painted(new THREE.TorusGeometry(5, 1.6, 6, 14).scale(1.08, 0.72, 1).rotateX(i === 1 ? 1 : -0.4), solid(0xbdeafa)).translate(x, x / 3, 0),
+  ),
+  [PU_WINTER_BELL]: () => [
+    painted(new THREE.LatheGeometry([
+      new THREE.Vector2(10, -5), new THREE.Vector2(8, -3), new THREE.Vector2(6.5, 0),
+      new THREE.Vector2(5.5, 5), new THREE.Vector2(3.9, 7.5), new THREE.Vector2(0, 8.5),
+    ], 16), solid(0xffcd6b)),
+    painted(new THREE.SphereGeometry(2.7, 8, 5), solid(0xe69540)).translate(0, -5.7, 0),
+    painted(new THREE.TorusGeometry(2.3, 0.95, 6, 10), solid(0xea6471)).translate(0, 9, 0),
+  ],
+  [PU_WINTER_COOKIE]: gingerbread,
 };
 
 /** One merged geometry per power-up kind (kinds without a model are left out). */

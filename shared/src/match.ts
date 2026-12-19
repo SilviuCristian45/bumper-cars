@@ -2,6 +2,7 @@ import {
   BOT_HARD,
   BOT_LEVELS,
   BOT_NAMES,
+  CAR_RADIUS,
   DRIVER_COUNT,
   DEFAULT_BOT_LEVEL,
   DEFAULT_POWERUP_FREQ,
@@ -16,6 +17,7 @@ import {
   SPAWN_RADIUS,
 } from './constants';
 import { ANGLE_STEPS, icos, idiv, isin, TRIG_ONE, wrapAngle } from './fixed';
+import { ARENA_MAPS, arenaLimit, type ArenaMap } from './arenaMap';
 import { clearPowerups } from './powerups';
 import { nextInt, seedFrom } from './rng';
 import type { GameEvent, GameState, PlayerState } from './types';
@@ -53,6 +55,7 @@ export function createGameState(opts: CreateOptions): GameState {
     pu1Y: 0,
     pu1Ticks: 0,
     specialRounds: false,
+    arenaMap: 'classic',
     players: {},
   };
 }
@@ -288,6 +291,12 @@ export function setSpecialRounds(state: GameState, byId: string, on: boolean): b
   return true;
 }
 
+export function setArenaMap(state: GameState, byId: string, map: ArenaMap): boolean {
+  if (byId !== state.hostId || state.phase !== 'lobby' || !ARENA_MAPS.includes(map)) return false;
+  state.arenaMap = map;
+  return true;
+}
+
 export function setRematchReady(state: GameState, id: string, ready: boolean): void {
   const p = state.players[id];
   if (state.phase === 'finished' && p?.connected && !p.isBot && !p.left) p.rematchReady = ready;
@@ -356,8 +365,11 @@ export function startRound(state: GameState): void {
   const offset = nextInt(state, ANGLE_STEPS);
   racers.forEach((p, i) => {
     const angle = wrapAngle(offset + idiv(i * ANGLE_STEPS, racers.length));
-    p.x = idiv(SPAWN_RADIUS * icos(angle), TRIG_ONE);
-    p.y = idiv(SPAWN_RADIUS * isin(angle), TRIG_ONE);
+    const x = icos(angle);
+    const y = isin(angle);
+    const radius = Math.min(SPAWN_RADIUS, arenaLimit(x, y, state.ringRadius, state.arenaMap) - 2 * CAR_RADIUS);
+    p.x = idiv(radius * x, TRIG_ONE);
+    p.y = idiv(radius * y, TRIG_ONE);
     p.heading = wrapAngle(angle + ANGLE_STEPS / 2);
   });
   for (const p of sortedPlayers(state)) {

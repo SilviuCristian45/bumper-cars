@@ -5,7 +5,7 @@ import type { NetSimOptions } from './net/LagLine';
 export const params = new URLSearchParams(window.location.search);
 
 /** Options that skip the intro and menus and start a local match at once. */
-const QUICK_KEYS = ['debug', 'bots', 'rounds', 'seed', 'botlevel', 'tune', 'powerups', 'pufreq'];
+const QUICK_KEYS = ['debug', 'bots', 'rounds', 'seed', 'botlevel', 'tune', 'powerups', 'pufreq', 'map'];
 /** ?online (implied by ?lag, ?jitter and an invite ?room=) keeps the normal menus, so ?debug applies to online games. */
 const keepMenus = ['online', 'lag', 'jitter', 'room'].some((key) => params.has(key));
 

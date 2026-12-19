@@ -3,14 +3,16 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { RING_RADIUS } from '@masinute/shared';
+import { RING_RADIUS, type ArenaMap } from '@masinute/shared';
 import { Arena } from './Arena';
 import { CameraRig } from './CameraRig';
 import { Scenery } from './Scenery';
+import { WinterArena } from './WinterArena';
 import type { Quality } from './settings3d';
 import { toWorld } from './coords';
 
 const BG = 0x120a24;
+const WINTER_BG = 0x092339;
 
 /**
  * Everything that does not depend on which match is shown: renderer, scene, lights, the ring, the
@@ -22,6 +24,8 @@ export class World {
   readonly rig: CameraRig;
   readonly arena: Arena;
   readonly scenery: Scenery;
+  private winter: WinterArena | undefined;
+  private arenaMap: ArenaMap = 'classic';
   private readonly composer: EffectComposer | null = null;
   private readonly onResize = () => this.resize();
 
@@ -72,7 +76,25 @@ export class World {
 
   /** What moves on its own (the wheel, the garlands), every frame. */
   update(dt: number): void {
-    this.scenery.update(dt);
+    if (this.arenaMap === 'classic') this.scenery.update(dt);
+  }
+
+  updateArena(map: ArenaMap, dt: number, radius: number, preview: number): void {
+    if (map !== this.arenaMap) {
+      this.arenaMap = map;
+      const winter = map === 'winter';
+      if (winter && !this.winter) {
+        this.winter = new WinterArena(this.quality);
+        this.scene.add(this.winter.group);
+      }
+      if (this.winter) this.winter.group.visible = winter;
+      this.arena.group.visible = this.scenery.group.visible = !winter;
+      const sky = winter ? WINTER_BG : BG;
+      (this.scene.background as THREE.Color).setHex(sky);
+      this.scene.fog!.color.setHex(sky);
+    }
+    if (map === 'winter') this.winter?.update(dt, radius, preview);
+    else this.arena.update(dt, radius, preview);
   }
 
   render(dt: number): void {

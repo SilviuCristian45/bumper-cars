@@ -17,6 +17,7 @@ import { angleDiff, clamp, hash32, iatan2, icos, idiv, isin, isqrt, percent, TRI
 import { sortedPlayers } from './match';
 import { carRadius, forwardSpeed, isGhost } from './physics';
 import { livePowerups, type PowerupSlot } from './powerups';
+import { arenaLimit } from './arenaMap';
 import { countdownSeconds } from './sim';
 import { TUNING } from './tuning';
 import type { CarInput, GameState, PlayerState } from './types';
@@ -148,7 +149,7 @@ export function botThink(state: GameState, id: string): BotThought | null {
     return { input: idle, intent: 'wait', targetX: me.x, targetY: me.y, victimId: '' };
   }
 
-  const ring = state.ringRadius;
+  const ring = arenaLimit(me.x, me.y, state.ringRadius, state.arenaMap);
   const myR = radiusOf(me.x, me.y);
   // Outward speed: velocity along the direction from the center to the car.
   const outward = myR > 0 ? idiv(me.vx * me.x + me.vy * me.y, myR) : 0;
@@ -245,7 +246,7 @@ function pickPowerup(state: GameState, me: PlayerState, params: BotParams, dange
   let best: PowerupSlot | undefined;
   let bestDist = params.pickupRange + 1;
   for (const item of livePowerups(state)) {
-    if (radiusOf(item.x, item.y) > state.ringRadius - danger - 2 * CAR_RADIUS) continue;
+    if (radiusOf(item.x, item.y) > arenaLimit(item.x, item.y, state.ringRadius, state.arenaMap) - danger - 2 * CAR_RADIUS) continue;
     const dx = item.x - me.x;
     const dy = item.y - me.y;
     const d = isqrt(dx * dx + dy * dy);
@@ -289,12 +290,12 @@ function pickVictim(state: GameState, me: PlayerState): PlayerState | undefined 
 /** Suc Zero Zahăr: the rival nearest the edge within SODA_HUNT_RANGE (else the nearest one). */
 function pickEdgeVictim(state: GameState, me: PlayerState): PlayerState | undefined {
   let best: PlayerState | undefined;
-  let bestR = -1;
+  let bestGap = Infinity;
   for (const p of sortedPlayers(state)) {
     if (!huntable(p, me) || distance(me, p) > SODA_HUNT_RANGE) continue;
-    const r = radiusOf(p.x, p.y);
-    if (r > bestR) {
-      bestR = r;
+    const gap = arenaLimit(p.x, p.y, state.ringRadius, state.arenaMap) - radiusOf(p.x, p.y);
+    if (gap < bestGap) {
+      bestGap = gap;
       best = p;
     }
   }

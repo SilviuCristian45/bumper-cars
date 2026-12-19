@@ -31,6 +31,8 @@ Online, după ce ieși din ring, vezi motivul și poți urmări piloții rămaș
 
 Gazda poate activa **Runde speciale** în lobby. Runda 2 este **Bâlci haotic**, cu power-up-uri dese și ringul care se strânge devreme. Runda 3 este **Duel curat**, fără power-up-uri și cu ringul care se strânge rapid.
 
+Din **Hartă** poți alege **Poiana de Crăciun**, în 2D și 3D. Podeaua are un contur neregulat care se strânge pe măsură ce trece timpul. Zonele albastre sunt alunecoase, iar pe sub cele două tuneluri de zăpadă se poate trece. Power-up-urile exclusive sunt **Lanțuri de iarnă** (aderență pe gheață timp de 6 secunde), **Clopoțel de sanie** (boost instantaneu fără să îți consume încărcarea) și **Turtă dulce** (loviturile primite te împing mai puțin timp de 5 secunde). Pentru o probă locală poți folosi `?map=winter`.
+
 La final: podiumul (primii trei urcă pe trepte, artificii pentru câștigător), clasamentul meciului și premiile:
 Bătăușul (cei mai mulți scoși din ring), Kamikaze (cele mai multe ieșiri singur), Neclintitul (cele mai puține
 ieșiri), Ciocănarul (cele mai multe lovituri), Colecționarul (cele mai multe power-up-uri), Uriașul (cei mai

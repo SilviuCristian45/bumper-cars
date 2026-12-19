@@ -225,6 +225,21 @@ describe('MasinuteRoom', () => {
     expect(room.state.spectators).toBe(0);
   });
 
+  it('lets only the host select the arena in the lobby and mirrors the choice to the room', async () => {
+    const { client: host, room } = await create();
+    const guest = await join(host.roomId);
+    await send(guest, room, 'arenaMap', { map: 'winter' });
+    expect(room.state.arenaMap).toBe('classic');
+    await send(host, room, 'arenaMap', { map: 'other' });
+    expect(room.state.arenaMap).toBe('classic');
+    await send(host, room, 'arenaMap', { map: 'winter' });
+    expect(room.state.arenaMap).toBe('winter');
+    await send(host, room, 'start');
+    await send(host, room, 'arenaMap', { map: 'classic' });
+    expect(room.state.arenaMap).toBe('winter');
+    expect(rebuildState(guest.state as RemoteState).arenaMap).toBe('winter');
+  });
+
   it('allows only spectators and eliminated drivers to react, with a cooldown per sender', async () => {
     const { client: host, room } = await create();
     const guest = await join(host.roomId);

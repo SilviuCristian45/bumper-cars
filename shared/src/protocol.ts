@@ -1,5 +1,6 @@
 import { TICK_RATE } from './constants';
 import type { GameEvent, SpectatorReaction } from './types';
+import type { ArenaMap } from './arenaMap';
 
 // Wire contract between the Colyseus room (/server) and ColyseusTransport (/client).
 
@@ -15,6 +16,7 @@ export type ClientMessage =
   | { type: 'powerups'; on: boolean } // host, lobby: power-ups on the ring or not
   | { type: 'powerupFreq'; level: number } // host, lobby: how often they appear, 1..5
   | { type: 'specialRounds'; on: boolean } // host, lobby
+  | { type: 'arenaMap'; map: ArenaMap } // host, lobby
   | { type: 'setBotLevel'; botId: string; level: number } // host, lobby: one bot's level
   | { type: 'driver'; driver: number } // anyone, lobby: own character in the 3D driver seat, 0..DRIVER_COUNT
   | { type: 'start' } // host: lobby -> round 1

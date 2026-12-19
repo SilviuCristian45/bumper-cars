@@ -1,4 +1,5 @@
 import {
+  BOOST_TICKS,
   CAR_MASS,
   CAR_RADIUS,
   GHOST_SEPARATE_TICKS,
@@ -25,8 +26,14 @@ import {
   PU_SODA,
   PU_SPRINGS,
   PU_TUICA,
+  PU_WINTER_BELL,
+  PU_WINTER_CHAINS,
+  PU_WINTER_COOKIE,
   SLIDE_TICKS,
+  TICK_RATE,
+  WINTER_POWERUP_KINDS,
 } from './constants';
+import { arenaLimit, outsideArena } from './arenaMap';
 import { ANGLE_STEPS, icos, idiv, isin, isqrt, TRIG_ONE } from './fixed';
 import { carRadius, isGhost, markHit, massOf } from './physics';
 import { roundPowerupFrequency, roundPowerups } from './roundRules';
@@ -100,6 +107,8 @@ export function effectDuration(kind: number): number {
   if (kind === PU_SODA) return TUNING.sodaTicks;
   if (kind === PU_PROTEIN) return TUNING.proteinTicks;
   if (kind === PU_GHOST) return TUNING.ghostTicks;
+  if (kind === PU_WINTER_CHAINS) return 6 * TICK_RATE;
+  if (kind === PU_WINTER_COOKIE) return 5 * TICK_RATE;
   return 0;
 }
 
@@ -195,7 +204,7 @@ export function powerupsAfterCollide(state: GameState, players: PlayerState[], e
     }
     // Gone when its time is up or when the shrinking ring passes over it.
     item.ticks--;
-    const outside = dist2(0, 0, item.x, item.y) > state.ringRadius * state.ringRadius;
+    const outside = outsideArena(item.x, item.y, state.ringRadius, state.arenaMap);
     setPowerup(state, i, item.ticks <= 0 || outside ? EMPTY : item);
   }
 
@@ -223,10 +232,12 @@ function spawn(state: GameState, players: PlayerState[], events: GameEvent[]): b
     const r = isqrt(nextInt(state, maxR * maxR));
     const x = idiv(r * icos(angle), TRIG_ONE);
     const y = idiv(r * isin(angle), TRIG_ONE);
+    if (state.arenaMap === 'winter' && arenaLimit(x, y, state.ringRadius, state.arenaMap) - r < POWERUP_EDGE_MARGIN) continue;
     const nearCar = players.some((p) => p.alive && dist2(p.x, p.y, x, y) < POWERUP_CAR_CLEARANCE * POWERUP_CAR_CLEARANCE);
     const nearItem = others.some((o) => dist2(o.x, o.y, x, y) < POWERUP_SPACING * POWERUP_SPACING);
     if (nearCar || nearItem) continue;
-    const kind = POWERUP_KINDS[nextInt(state, POWERUP_KINDS.length)]!;
+    const kinds = state.arenaMap === 'winter' ? WINTER_POWERUP_KINDS : POWERUP_KINDS;
+    const kind = kinds[nextInt(state, kinds.length)]!;
     setPowerup(state, free, { kind, x, y, ticks: POWERUP_LIFETIME_TICKS });
     events.push({ type: 'powerupSpawn', kind, x, y });
     return true;
@@ -240,6 +251,8 @@ function pickUp(state: GameState, p: PlayerState, kind: number, players: PlayerS
   p.pickups++;
   if (kind === PU_HORN) {
     honk(state, p, players, events);
+  } else if (kind === PU_WINTER_BELL) {
+    p.boostTicks = Math.max(p.boostTicks, BOOST_TICKS);
   } else if (kind === PU_OIL) {
     // Dropped right behind the car, so the owner drives away from it.
     const back = carRadius(p) + TUNING.oilRadius;
@@ -285,7 +298,7 @@ function honk(state: GameState, p: PlayerState, players: PlayerState[], events: 
 export function rescue(state: GameState, p: PlayerState, events: GameEvent[]): boolean {
   if (!roundPowerups(state) || p.effect !== PU_LIFEBUOY) return false;
   const r = Math.max(1, isqrt(p.x * p.x + p.y * p.y));
-  const back = Math.max(0, state.ringRadius - 2 * CAR_RADIUS);
+  const back = Math.max(0, arenaLimit(p.x, p.y, state.ringRadius, state.arenaMap) - 2 * CAR_RADIUS);
   p.x = idiv(p.x * back, r);
   p.y = idiv(p.y * back, r);
   p.vx = -idiv(p.x * TUNING.lifebuoyBounce, Math.max(1, back));

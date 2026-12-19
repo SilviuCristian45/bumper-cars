@@ -12,11 +12,14 @@ import {
   PU_SODA,
   PU_SPRINGS,
   PU_TUICA,
+  PU_WINTER_CHAINS,
+  PU_WINTER_COOKIE,
   REVERSE_ACCEL,
   SLIDE_TICKS,
   TURN_FULL_SPEED,
 } from './constants';
 import { icos, idiv, isin, isqrt, TRIG_ONE, wrapAngle } from './fixed';
+import { outsideArena, type ArenaMap } from './arenaMap';
 import { TUNING } from './tuning';
 import type { GameEvent, PlayerState } from './types';
 
@@ -69,7 +72,7 @@ function pct(v: number, percent: number): number {
  * Steering, throttle, boost, friction and grip for one tick, then the move. `oiled`: on someone's
  * oil puddle, the car barely grips sideways.
  */
-export function driveCar(p: PlayerState, oiled = false): void {
+export function driveCar(p: PlayerState, oiled = false, onIce = false): void {
   const fwd0 = forwardSpeed(p);
 
   // Turning: possible on the spot, quicker when moving; reversed when rolling backwards, like a car.
@@ -98,7 +101,8 @@ export function driveCar(p: PlayerState, oiled = false): void {
   if (p.throttle <= 0 || fwd < 0) fwd = decay(fwd, TUNING.friction);
   else fwd = fwd - idiv(fwd * TUNING.friction, 1000);
   // Suc Zero Zahăr: less grip on top of the speed, hard to keep on the ring.
-  const grip = p.slideTicks > 0 ? TUNING.gripHit : TUNING.grip;
+  const normalGrip = p.slideTicks > 0 ? TUNING.gripHit : TUNING.grip;
+  const grip = p.effect === PU_WINTER_CHAINS ? pct(normalGrip, 155) : onIce ? pct(normalGrip, 52) : normalGrip;
   side = decay(side, oiled ? TUNING.oilGrip : p.effect === PU_SODA ? pct(grip, TUNING.sodaGripPct) : grip);
   if (p.slideTicks > 0) p.slideTicks--;
   if (fwd < -MAX_REVERSE_SPEED) fwd = -MAX_REVERSE_SPEED;
@@ -202,8 +206,8 @@ export function collide(a: PlayerState, b: PlayerState, tick: number, events: Ga
   // Impulse J = (1 + e) * closing * ma * mb / (ma + mb); a loses J/ma along n, b gains J/mb.
   // Bară cu arcuri: the hitter's springs shove the other car harder (the hitter's own share stays).
   const impulse = idiv((100 + TUNING.restitution) * closing * ma * mb, 100 * (ma + mb));
-  const toA = bHits && b.effect === PU_SPRINGS ? pct(impulse, TUNING.springsPct) : impulse;
-  const toB = aHits && a.effect === PU_SPRINGS ? pct(impulse, TUNING.springsPct) : impulse;
+  const toA = impactOn(a, b, bHits, impulse);
+  const toB = impactOn(b, a, aHits, impulse);
   a.vx -= idiv(toA * nx, ma * TRIG_ONE);
   a.vy -= idiv(toA * ny, ma * TRIG_ONE);
   b.vx += idiv(toB * nx, mb * TRIG_ONE);
@@ -234,6 +238,11 @@ export function collide(a: PlayerState, b: PlayerState, tick: number, events: Ga
   }
 }
 
+function impactOn(victim: PlayerState, hitter: PlayerState, hit: boolean, impulse: number): number {
+  const push = hit && hitter.effect === PU_SPRINGS ? pct(impulse, TUNING.springsPct) : impulse;
+  return victim.effect === PU_WINTER_COOKIE ? pct(push, 56) : push;
+}
+
 /** What a real hit by `hitter` does with its power-up: Țuică passes on (reversed steering), springs go boing. */
 function powerHit(hitter: PlayerState, victim: PlayerState, x: number, y: number, events: GameEvent[]): void {
   if (hitter.effect === PU_TUICA) {
@@ -253,7 +262,7 @@ export function markHit(victim: PlayerState, hitter: PlayerState, tick: number, 
   victim.lastHitOil = oil;
 }
 
-/** True once the car's center is beyond the ring's edge. */
-export function isOutside(p: PlayerState, ringRadius: number): boolean {
-  return p.x * p.x + p.y * p.y > ringRadius * ringRadius;
+/** True once the car's center is beyond the playable boundary. */
+export function isOutside(p: PlayerState, ringRadius: number, map: ArenaMap = 'classic'): boolean {
+  return outsideArena(p.x, p.y, ringRadius, map);
 }

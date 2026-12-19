@@ -87,6 +87,7 @@ export const RoomState = schema(
     /** Room-side, outside GameState: how many are watching without a car. */
     spectators: t.uint8(),
     specialRounds: t.boolean(),
+    arenaMap: t.string(),
   },
   'RoomState',
 );

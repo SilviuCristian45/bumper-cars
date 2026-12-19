@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ANGLE_STEPS, CAR_RADIUS, carRadius, livePowerups, POWERUP_RADIUS, sortedPlayers, TICK_RATE, TUNING, type BotThought, type GameState } from '@masinute/shared';
+import { ANGLE_STEPS, CAR_RADIUS, carRadius, livePowerups, POWERUP_RADIUS, RING_RADIUS, sortedPlayers, TICK_RATE, TUNING, WINTER_OUTLINE, type BotThought, type GameState } from '@masinute/shared';
 import { botThoughts, debugLines, INTENTS, thoughtLabel, VELOCITY_SCALE } from '@client/debug/debugInfo';
 import type { NetStats } from '@client/net/GameTransport';
 import type { RenderView } from '@client/net/view';
@@ -51,7 +51,13 @@ export class Debug3D {
     }
     this.n = 0;
     const used = new Set<string>();
-    this.circle(0, 0, toWorld(view.ringRadius), 0x00ff9c);
+    if (state.arenaMap === 'winter') {
+      const s = view.ringRadius / RING_RADIUS;
+      WINTER_OUTLINE.forEach(([x, y], i) => {
+        const [nx, ny] = WINTER_OUTLINE[(i + 1) % WINTER_OUTLINE.length]!;
+        this.segment(x * s, y * s, nx * s, ny * s, 0x00ff9c);
+      });
+    } else this.circle(0, 0, toWorld(view.ringRadius), 0x00ff9c);
 
     for (const item of livePowerups(state)) {
       const x = toWorld(item.x);

@@ -122,7 +122,11 @@ export const PU_SODA = 7;
 export const PU_PROTEIN = 8;
 /** Fantomă: invisible to the others and untouchable (no collisions at all, ignored by the horn and the bots). */
 export const PU_GHOST = 9;
+export const PU_WINTER_CHAINS = 10;
+export const PU_WINTER_BELL = 11;
+export const PU_WINTER_COOKIE = 12;
 export const POWERUP_KINDS: readonly number[] = [PU_HORN, PU_MICI, PU_LIFEBUOY, PU_OIL, PU_TUICA, PU_SPRINGS, PU_SODA, PU_PROTEIN, PU_GHOST];
+export const WINTER_POWERUP_KINDS: readonly number[] = [PU_WINTER_CHAINS, PU_WINTER_BELL, PU_WINTER_COOKIE, PU_LIFEBUOY, PU_SPRINGS, PU_GHOST];
 /** Power-ups lying on the ring at once (state slots pu0*, pu1*). */
 export const POWERUP_SLOTS = 2;
 /** How often they appear: a lobby option (GameState.puFreq), 1 = rarely ... 5 = all the time. */
