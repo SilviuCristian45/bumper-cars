@@ -1,9 +1,21 @@
 import { FP, RING_RADIUS } from './constants';
-import { idiv, isqrt } from './fixed';
+import { ANGLE_STEPS, icos, idiv, isin, isqrt, TRIG_ONE } from './fixed';
 
 export type ArenaMap = 'classic' | 'winter';
 export const ARENA_MAPS = ['classic', 'winter'] as const;
 export const ARENA_RADIUS_PX = RING_RADIUS / FP;
+/** The winter outline is drawn on a 360 px design disc and played this much larger (percent). */
+export const WINTER_SCALE_PCT = 180;
+
+/** Ring radius at the start of a round, in simulation sub-units. */
+export function mapRadius(map: ArenaMap): number {
+  return map === 'winter' ? idiv(RING_RADIUS * WINTER_SCALE_PCT, 100) : RING_RADIUS;
+}
+
+/** How much the map's design coordinates are scaled up in play and in drawings. */
+export function mapScale(map: ArenaMap): number {
+  return map === 'winter' ? WINTER_SCALE_PCT / 100 : 1;
+}
 
 /** Full-size outline, clockwise in simulation coordinates. Each edge is visible from the center. */
 export const WINTER_OUTLINE: readonly (readonly [number, number])[] = [
@@ -76,3 +88,22 @@ export function onWinterIce(x: number, y: number, radius: number): boolean {
     return dx * dx + dy * dy <= extent * extent;
   });
 }
+
+type Decoration = readonly [kind: 'tree' | 'snowman' | 'sleigh' | 'cookie', x: number, y: number, scale: number];
+
+/** More props on the banks of the big clearing, spread around the outline (design coordinates). */
+export const WINTER_FAR_DECORATIONS: readonly Decoration[] = (() => {
+  const kinds = ['tree', 'tree', 'tree', 'snowman', 'tree', 'sleigh', 'tree', 'cookie'] as const;
+  const out: Decoration[] = [];
+  const count = 64;
+  for (let i = 0; i < count; i++) {
+    const angle = idiv((i * 5 + ((i * 7) % 5)) * ANGLE_STEPS, count * 5);
+    const dx = idiv(icos(angle) * 1000, TRIG_ONE);
+    const dy = idiv(isin(angle) * 1000, TRIG_ONE);
+    const edge = arenaLimit(dx, dy, RING_RADIUS, 'winter') / FP;
+    const dist = edge + 38 + ((i * 37) % 64);
+    const kind = kinds[i % kinds.length]!;
+    out.push([kind, Math.round((dx / 1000) * dist), Math.round((dy / 1000) * dist), 0.7 + ((i * 13) % 6) / 10]);
+  }
+  return out;
+})();

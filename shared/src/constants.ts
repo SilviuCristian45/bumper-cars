@@ -128,7 +128,9 @@ export const PU_WINTER_COOKIE = 12;
 export const POWERUP_KINDS: readonly number[] = [PU_HORN, PU_MICI, PU_LIFEBUOY, PU_OIL, PU_TUICA, PU_SPRINGS, PU_SODA, PU_PROTEIN, PU_GHOST];
 export const WINTER_POWERUP_KINDS: readonly number[] = [PU_WINTER_CHAINS, PU_WINTER_BELL, PU_WINTER_COOKIE, PU_LIFEBUOY, PU_SPRINGS, PU_GHOST];
 /** Power-ups lying on the ring at once (state slots pu0*, pu1*). */
-export const POWERUP_SLOTS = 2;
+export const POWERUP_SLOTS = 4;
+/** ...of which the classic arena uses the first two. */
+export const CLASSIC_POWERUP_SLOTS = 2;
 /** How often they appear: a lobby option (GameState.puFreq), 1 = rarely ... 5 = all the time. */
 export const POWERUP_FREQ_MIN = 1;
 export const POWERUP_FREQ_MAX = 5;

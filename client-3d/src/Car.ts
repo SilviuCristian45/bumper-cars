@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FP, MAX_SPEED, PLAYER_COLORS, RING_RADIUS, outsideArena, type ArenaMap, type PlayerState } from '@masinute/shared';
+import { FP, MAX_SPEED, PLAYER_COLORS, mapRadius, outsideArena, type ArenaMap, type PlayerState } from '@masinute/shared';
 import type { Pose } from '@client/net/view';
 import type { Quality } from './settings3d';
 import { ease, headingToYaw, LOST_DROP, speedToWorld, toWorld } from './coords';
@@ -206,14 +206,14 @@ export class CarView {
     // Rolls on the floor until past the platform's edge, then drops.
     const x = Math.round(f.x * FP);
     const y = Math.round(f.z * FP);
-    const onPlatform = !outsideArena(x, y, RING_RADIUS, map) && f.y >= 0 && f.t < 0.15;
+    const onPlatform = !outsideArena(x, y, mapRadius(map), map) && f.y >= 0 && f.t < 0.15;
     if (f.landedAt < 0 && !onPlatform) {
       f.vy -= FALL_GRAVITY * dt;
       f.y += f.vy * dt;
       this.body.rotation.x += f.spin.x * dt;
       this.body.rotation.z += f.spin.z * dt;
       // Out because the ring shrank: the car drops into the lost floor's trench instead of the void...
-      if (!outsideArena(x, y, RING_RADIUS - 2 * FP, map) && f.y <= -LOST_DROP) {
+      if (!outsideArena(x, y, mapRadius(map) - 2 * FP, map) && f.y <= -LOST_DROP) {
         f.y = -LOST_DROP;
         f.landedAt = f.t;
       }

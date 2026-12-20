@@ -10,6 +10,7 @@ import {
   POWERUP_RADIUS,
   POWERUP_RETRY_TICKS,
   POWERUP_SLOTS,
+  CLASSIC_POWERUP_SLOTS,
   POWERUP_SPACING,
   POWERUP_SPAWN_TRIES,
   POWERUP_TIMINGS,
@@ -54,25 +55,23 @@ export interface PowerupSlot {
   ticks: number;
 }
 
-/** The state's flat slots (pu0*, pu1*), read as objects. */
+/** The state's flat slots (pu0*, pu1*, ...), read as objects. */
 export function powerupAt(state: Readonly<GameState>, i: number): PowerupSlot {
-  return i === 0
-    ? { kind: state.pu0Kind, x: state.pu0X, y: state.pu0Y, ticks: state.pu0Ticks }
-    : { kind: state.pu1Kind, x: state.pu1X, y: state.pu1Y, ticks: state.pu1Ticks };
+  const s = state as unknown as Record<string, number>;
+  return { kind: s[`pu${i}Kind`]!, x: s[`pu${i}X`]!, y: s[`pu${i}Y`]!, ticks: s[`pu${i}Ticks`]! };
 }
 
 function setPowerup(state: GameState, i: number, slot: PowerupSlot): void {
-  if (i === 0) {
-    state.pu0Kind = slot.kind;
-    state.pu0X = slot.x;
-    state.pu0Y = slot.y;
-    state.pu0Ticks = slot.ticks;
-  } else {
-    state.pu1Kind = slot.kind;
-    state.pu1X = slot.x;
-    state.pu1Y = slot.y;
-    state.pu1Ticks = slot.ticks;
-  }
+  const s = state as unknown as Record<string, number>;
+  s[`pu${i}Kind`] = slot.kind;
+  s[`pu${i}X`] = slot.x;
+  s[`pu${i}Y`] = slot.y;
+  s[`pu${i}Ticks`] = slot.ticks;
+}
+
+/** Power-ups allowed on the ring at once: the big winter clearing holds more. */
+export function powerupSlots(state: Readonly<GameState>): number {
+  return state.arenaMap === 'winter' ? POWERUP_SLOTS : CLASSIC_POWERUP_SLOTS;
 }
 
 const EMPTY: PowerupSlot = { kind: PU_NONE, x: 0, y: 0, ticks: 0 };
@@ -89,7 +88,10 @@ export function livePowerups(state: Readonly<GameState>): (PowerupSlot & { slot:
 
 /** When power-ups appear at the state's frequency level (the default level for anything out of range). */
 export function powerupTiming(state: Readonly<GameState>): PowerupTiming {
-  return POWERUP_TIMINGS[roundPowerupFrequency(state)] ?? POWERUP_TIMINGS[DEFAULT_POWERUP_FREQ]!;
+  const base = POWERUP_TIMINGS[roundPowerupFrequency(state)] ?? POWERUP_TIMINGS[DEFAULT_POWERUP_FREQ]!;
+  if (state.arenaMap !== 'winter') return base;
+  // A bigger floor: items show up sooner and more often.
+  return { first: idiv(base.first * 3, 5), minGap: idiv(base.minGap * 3, 5), maxGap: idiv(base.maxGap * 3, 5) };
 }
 
 /** A fresh round (or the lobby): nothing on the ring, the first one due a little after START. */
@@ -221,7 +223,7 @@ export function powerupsAfterCollide(state: GameState, players: PlayerState[], e
 /** A random free spot inside the current ring, away from the edge, the cars and the other power-up. */
 function spawn(state: GameState, players: PlayerState[], events: GameEvent[]): boolean {
   let free = -1;
-  for (let i = 0; i < POWERUP_SLOTS && free < 0; i++) if (powerupAt(state, i).kind === PU_NONE) free = i;
+  for (let i = 0; i < powerupSlots(state) && free < 0; i++) if (powerupAt(state, i).kind === PU_NONE) free = i;
   if (free < 0) return false;
   const maxR = state.ringRadius - POWERUP_EDGE_MARGIN;
   if (maxR <= 0) return false;

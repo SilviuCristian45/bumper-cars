@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BOOST_TICKS, COUNTDOWN_TICKS, PU_WINTER_BELL, PU_WINTER_CHAINS, PU_WINTER_COOKIE, RING_RADIUS,
-  WINTER_ICE, WINTER_OUTLINE, WINTER_POWERUP_KINDS, arenaLimit, cloneState, livePowerups, outsideArena,
+  WINTER_ICE, WINTER_OUTLINE, WINTER_POWERUP_KINDS, arenaLimit, cloneState, livePowerups, mapRadius, outsideArena,
 } from '../src';
 import { makeRace, px, run } from './helpers';
 
@@ -19,8 +19,9 @@ describe('winter arena boundary', () => {
   });
 
   it('eliminates a car already inside the old circle but outside a winter inlet', () => {
-    const state = makeRace([{ id: 'a', x: px(100) }, { id: 'b', x: px(-270), y: px(-180) }]);
+    const state = makeRace([{ id: 'a', x: px(100) }, { id: 'b', x: px(-486), y: px(-324) }]);
     state.arenaMap = 'winter';
+    state.ringRadius = mapRadius('winter');
     expect(run(state, 1)).toContainEqual({ type: 'out', playerId: 'b', byId: '' });
     expect(state.players.b!.outReason).toBe('edge');
   });
@@ -32,7 +33,7 @@ describe('winter power-ups and ice', () => {
     state.arenaMap = 'winter';
     const seen = new Set<number>();
     for (let i = 0; i < 100; i++) {
-      state.pu0Kind = state.pu1Kind = 0;
+      state.pu0Kind = state.pu1Kind = state.pu2Kind = state.pu3Kind = 0;
       state.puTimer = 1;
       run(state, 1);
       for (const item of livePowerups(state)) {
@@ -46,9 +47,10 @@ describe('winter power-ups and ice', () => {
 
   it('makes the patches slippery and rewards chains with better grip', () => {
     const patch = WINTER_ICE[0];
-    const base = makeRace([{ id: 'a', x: px(patch.x), y: px(patch.y), vy: 1500 }, { id: 'b', x: px(180) }]);
+    const base = makeRace([{ id: 'a', x: px(patch.x * 1.8), y: px(patch.y * 1.8), vy: 1500 }, { id: 'b', x: px(180) }]);
     const winter = cloneState(base);
     winter.arenaMap = 'winter';
+    winter.ringRadius = mapRadius('winter');
     const chains = cloneState(winter);
     Object.assign(chains.players.a!, { effect: PU_WINTER_CHAINS, effectTicks: 150 });
     for (const state of [base, winter, chains]) run(state, 1);

@@ -7,7 +7,6 @@ import {
   POINTS_ROUND_WIN,
   POINTS_SELF_OUT,
   RING_MIN_RADIUS,
-  RING_RADIUS,
   ROUND_TIME_LIMIT_TICKS,
   TICK_RATE,
   BOOST_COOLDOWN_TICKS,
@@ -16,7 +15,7 @@ import {
 import { clamp, idiv } from './fixed';
 import { computeStandings, sortedPlayers, startRound } from './match';
 import { collide, driveCar, isOutside } from './physics';
-import { onWinterIce } from './arenaMap';
+import { mapRadius, onWinterIce, type ArenaMap } from './arenaMap';
 import { powerupsAfterCollide, powerupsBeforeDrive, rescue } from './powerups';
 import { ROUND_SHRINK, roundVariant, type RoundVariant } from './roundRules';
 import type { GameEvent, GameState, PlayerInput, PlayerState, RoundOutcome } from './types';
@@ -32,10 +31,11 @@ export function fightTicks(roundTick: number): number {
 }
 
 /** Ring radius at a given round tick: full for 45 s of fighting, then linear down to the minimum. */
-export function ringRadiusAt(roundTick: number, variant: RoundVariant = 'classic'): number {
+export function ringRadiusAt(roundTick: number, variant: RoundVariant = 'classic', map: ArenaMap = 'classic'): number {
   const { start, duration } = ROUND_SHRINK[variant];
   const shrinking = clamp(fightTicks(roundTick) - start, 0, duration);
-  return RING_RADIUS - idiv((RING_RADIUS - RING_MIN_RADIUS) * shrinking, duration);
+  const full = mapRadius(map);
+  return full - idiv((full - RING_MIN_RADIUS) * shrinking, duration);
 }
 
 export function ticksUntilShrink(state: Readonly<GameState>): number {
@@ -46,7 +46,7 @@ export function ticksUntilShrink(state: Readonly<GameState>): number {
 export function shrinkPreviewRadius(state: Readonly<GameState>): number {
   const remaining = ticksUntilShrink(state);
   return state.phase === 'playing' && remaining > 0 && remaining <= 3 * TICK_RATE
-    ? ringRadiusAt(state.roundTick + remaining + 3 * TICK_RATE, roundVariant(state))
+    ? ringRadiusAt(state.roundTick + remaining + 3 * TICK_RATE, roundVariant(state), state.arenaMap)
     : 0;
 }
 
@@ -104,7 +104,7 @@ export function step(state: GameState): GameEvent[] {
   const variant = roundVariant(state);
   if (fight === ROUND_SHRINK[variant].start + 1) events.push({ type: 'shrinkStart' });
   const previousRadius = state.ringRadius;
-  state.ringRadius = ringRadiusAt(state.roundTick, variant);
+  state.ringRadius = ringRadiusAt(state.roundTick, variant, state.arenaMap);
 
   const racing = players.filter((p) => p.alive);
   const oiled = powerupsBeforeDrive(state, players, events);

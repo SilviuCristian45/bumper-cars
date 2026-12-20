@@ -17,7 +17,7 @@ import {
   SPAWN_RADIUS,
 } from './constants';
 import { ANGLE_STEPS, icos, idiv, isin, TRIG_ONE, wrapAngle } from './fixed';
-import { ARENA_MAPS, arenaLimit, type ArenaMap } from './arenaMap';
+import { ARENA_MAPS, arenaLimit, mapRadius, mapScale, type ArenaMap } from './arenaMap';
 import { clearPowerups } from './powerups';
 import { nextInt, seedFrom } from './rng';
 import type { GameEvent, GameState, PlayerState } from './types';
@@ -54,6 +54,14 @@ export function createGameState(opts: CreateOptions): GameState {
     pu1X: 0,
     pu1Y: 0,
     pu1Ticks: 0,
+    pu2Kind: 0,
+    pu2X: 0,
+    pu2Y: 0,
+    pu2Ticks: 0,
+    pu3Kind: 0,
+    pu3X: 0,
+    pu3Y: 0,
+    pu3Ticks: 0,
     specialRounds: false,
     arenaMap: 'classic',
     players: {},
@@ -340,7 +348,7 @@ export function backToLobby(state: GameState, byId: string): boolean {
   state.round = 0;
   state.roundWinner = '';
   state.roundOutcome = '';
-  state.ringRadius = RING_RADIUS;
+  state.ringRadius = mapRadius(state.arenaMap);
   clearPowerups(state);
   for (const p of Object.values(state.players)) {
     if (p.left) delete state.players[p.id];
@@ -359,7 +367,7 @@ export function startRound(state: GameState): void {
   state.phaseTimer = 0;
   state.roundWinner = '';
   state.roundOutcome = '';
-  state.ringRadius = RING_RADIUS;
+  state.ringRadius = mapRadius(state.arenaMap);
   clearPowerups(state);
   const racers = sortedPlayers(state).filter((p) => !p.left);
   const offset = nextInt(state, ANGLE_STEPS);
@@ -367,7 +375,7 @@ export function startRound(state: GameState): void {
     const angle = wrapAngle(offset + idiv(i * ANGLE_STEPS, racers.length));
     const x = icos(angle);
     const y = isin(angle);
-    const radius = Math.min(SPAWN_RADIUS, arenaLimit(x, y, state.ringRadius, state.arenaMap) - 2 * CAR_RADIUS);
+    const radius = Math.min(idiv(SPAWN_RADIUS * Math.round(mapScale(state.arenaMap) * 100), 100), arenaLimit(x, y, state.ringRadius, state.arenaMap) - 2 * CAR_RADIUS);
     p.x = idiv(radius * x, TRIG_ONE);
     p.y = idiv(radius * y, TRIG_ONE);
     p.heading = wrapAngle(angle + ANGLE_STEPS / 2);

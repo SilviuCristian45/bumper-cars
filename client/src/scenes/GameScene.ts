@@ -37,7 +37,7 @@ import { bumpSparks, boostPuff, outBurst, powerupSparkle, shockwave } from '../r
 import { Hud } from '../render/Hud';
 import { PowerupLayer } from '../render/PowerupLayer';
 import { hexColor, POWERUP_INFO } from '../render/powerupInfo';
-import { ARENA_CX, ARENA_CY, ARENA_R, DEPTH, FONT, GAME_H, GAME_W, HUD_X, SIDE_W, TOUCH_LAYOUT, toScreenX, toScreenY } from '../render/layout';
+import { ARENA_CX, ARENA_CY, ARENA_R, DEPTH, FONT, GAME_H, GAME_W, HUD_X, SIDE_W, TOUCH_LAYOUT, WINTER_ZOOM, toScreenX, toScreenY } from '../render/layout';
 import { ensureTextures } from '../render/textures';
 import { getSetting, reducedEffects, vibrate } from '../settings';
 import { ConnectionBanner } from '../ui/ConnectionBanner';
@@ -79,6 +79,10 @@ export class GameScene extends Phaser.Scene {
   private arena!: Arena | WinterArena;
   private powerups!: PowerupLayer;
   private hud!: Hud;
+  /** Winter: the world is drawn zoomed out by the main camera, the HUD by this unzoomed one. */
+  private hudCam?: Phaser.Cameras.Scene2D.Camera;
+  private readonly camSorted = new WeakSet<object>();
+  private readonly forceHud = new Set<Phaser.GameObjects.GameObject>();
   private connection!: ConnectionBanner;
   private pauseButton?: TextButton;
   private podium?: Podium;
@@ -116,6 +120,8 @@ export class GameScene extends Phaser.Scene {
     this.podium = undefined;
     this.confirm = undefined;
     this.confirmPaused = false;
+    this.hudCam = undefined;
+    this.forceHud.clear();
   }
 
   create(): void {
@@ -138,6 +144,7 @@ export class GameScene extends Phaser.Scene {
     this.experience = new MatchExperience(this.transport);
     this.watchedCar = this.add.graphics().setDepth(DEPTH.fx);
     this.createButtons(leftHanded);
+    if (winter) this.setupWinterCameras();
     this.connection = new ConnectionBanner(sceneLifetime(this), (message) => {
       const data: MenuSceneData = { message };
       this.scene.start('menu', data);
@@ -185,6 +192,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(time: number): void {
+    this.sortForCameras();
     if (!this.connection.update(this.transport, time)) return;
     const before = this.transport.getState();
     const meBefore = before.players[this.transport.playerId];
@@ -356,6 +364,36 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.labels);
     this.tweens.add({ targets: t, y: y - 40, alpha: 0, duration: FLOAT_MS, ease: 'Quad.easeOut', onComplete: () => t.destroy() });
+  }
+
+  /** The big winter floor does not fit the canvas at 1:1: zoom the world out, keep the HUD sharp. */
+  private setupWinterCameras(): void {
+    const main = this.cameras.main;
+    const left = ARENA_CX - GAME_H / 2;
+    main.setViewport(left, 0, GAME_H, GAME_H);
+    main.setZoom(WINTER_ZOOM);
+    main.centerOn(ARENA_CX, ARENA_CY);
+    this.hudCam = this.cameras.add(0, 0, GAME_W, GAME_H);
+    // The strips beside the arena view keep the winter night color.
+    for (const [x, w] of [[0, left], [left + GAME_H, GAME_W - left - GAME_H]] as const) {
+      if (w <= 0) continue;
+      const strip = this.add.rectangle(x, 0, w, GAME_H, 0x10263a).setOrigin(0, 0).setDepth(DEPTH.hud - 1);
+      this.forceHud.add(strip);
+    }
+    this.sortForCameras();
+  }
+
+  /** Every object is drawn by exactly one camera: the HUD layers by the plain one, the rest zoomed. */
+  private sortForCameras(): void {
+    const hudCam = this.hudCam;
+    if (!hudCam) return;
+    for (const obj of this.children.list) {
+      if (this.camSorted.has(obj)) continue;
+      this.camSorted.add(obj);
+      const hud = this.forceHud.has(obj) || (obj as Phaser.GameObjects.GameObject & { depth: number }).depth >= DEPTH.hud;
+      if (hud) this.cameras.main.ignore(obj);
+      else hudCam.ignore(obj);
+    }
   }
 
   private createOverlays(): void {

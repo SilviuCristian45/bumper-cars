@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { RING_RADIUS, type ArenaMap } from '@masinute/shared';
+import { mapRadius, type ArenaMap } from '@masinute/shared';
 import { Arena } from './Arena';
 import { CameraRig } from './CameraRig';
 import { Scenery } from './Scenery';
@@ -25,6 +25,7 @@ export class World {
   readonly arena: Arena;
   readonly scenery: Scenery;
   private winter: WinterArena | undefined;
+  private readonly sun: THREE.DirectionalLight;
   private arenaMap: ArenaMap = 'classic';
   private readonly composer: EffectComposer | null = null;
   private readonly onResize = () => this.resize();
@@ -47,14 +48,12 @@ export class World {
     this.scene.background = new THREE.Color(BG);
     this.scene.fog = new THREE.Fog(BG, 900, 2200);
     this.scene.add(new THREE.HemisphereLight(0xc9b8ff, 0x2a1238, high ? 1.6 : 2.0));
-    const sun = new THREE.DirectionalLight(0xfff0d8, high ? 2.2 : 1.6);
+    const sun = (this.sun = new THREE.DirectionalLight(0xfff0d8, high ? 2.2 : 1.6));
     sun.position.set(-160, 420, 220);
     if (high) {
-      const r = toWorld(RING_RADIUS) + 40;
       sun.castShadow = true;
-      sun.shadow.mapSize.set(1024, 1024);
-      Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 100, far: 900 });
       sun.shadow.bias = -0.0015;
+      this.fitShadow('classic');
     }
     this.scene.add(sun);
 
@@ -82,6 +81,7 @@ export class World {
   updateArena(map: ArenaMap, dt: number, radius: number, preview: number): void {
     if (map !== this.arenaMap) {
       this.arenaMap = map;
+      if (this.quality === 'high') this.fitShadow(map);
       const winter = map === 'winter';
       if (winter && !this.winter) {
         this.winter = new WinterArena(this.quality);
@@ -95,6 +95,17 @@ export class World {
     }
     if (map === 'winter') this.winter?.update(dt, radius, preview);
     else this.arena.update(dt, radius, preview);
+  }
+
+  /** The shadow camera covers the whole floor of the shown map. */
+  private fitShadow(map: ArenaMap): void {
+    const r = toWorld(mapRadius(map)) + 40;
+    const size = map === 'winter' ? 2048 : 1024;
+    this.sun.shadow.mapSize.set(size, size);
+    this.sun.shadow.map?.dispose();
+    this.sun.shadow.map = null;
+    Object.assign(this.sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 100, far: map === 'winter' ? 1500 : 900 });
+    this.sun.shadow.camera.updateProjectionMatrix();
   }
 
   render(dt: number): void {

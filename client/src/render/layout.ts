@@ -1,4 +1,4 @@
-import { FP, RING_RADIUS } from '@masinute/shared';
+import { FP, RING_RADIUS, WINTER_SCALE_PCT } from '@masinute/shared';
 import { isTouch } from '../device';
 
 // Screen layout, 1 simulation pixel = 1 canvas pixel. Desktop: the arena on the left, the HUD on
@@ -8,6 +8,8 @@ import { isTouch } from '../device';
 export const TOUCH_LAYOUT = isTouch;
 /** The ring at full size, in pixels. */
 export const ARENA_R = RING_RADIUS / FP;
+/** Winter floor: the world is drawn at this zoom so the bigger clearing fits the canvas. */
+export const WINTER_ZOOM = 2 * (ARENA_R + 26) / (2 * (ARENA_R * WINTER_SCALE_PCT / 100 + 34));
 /** Rubber rim and lights around the ring. */
 export const RIM_W = 26;
 export const GAME_H = 2 * (ARENA_R + RIM_W) + 28;

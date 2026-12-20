@@ -110,6 +110,14 @@ export interface GameState {
   pu1X: number;
   pu1Y: number;
   pu1Ticks: number;
+  pu2Kind: number;
+  pu2X: number;
+  pu2Y: number;
+  pu2Ticks: number;
+  pu3Kind: number;
+  pu3X: number;
+  pu3Y: number;
+  pu3Ticks: number;
   specialRounds: boolean;
   arenaMap: ArenaMap;
   players: Record<string, PlayerState>;

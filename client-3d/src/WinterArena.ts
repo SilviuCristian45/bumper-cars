@@ -1,20 +1,23 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { RING_RADIUS, WINTER_DECORATIONS, WINTER_ICE, WINTER_OUTLINE, WINTER_TUNNELS } from '@masinute/shared';
+import { WINTER_DECORATIONS, WINTER_FAR_DECORATIONS, WINTER_ICE, WINTER_OUTLINE, WINTER_SCALE_PCT, WINTER_TUNNELS, mapRadius } from '@masinute/shared';
 import { reducedEffects } from '@client/settings';
 import { LOST_DROP, toWorld } from './coords';
 import { painted, solid } from './paint';
 import type { Quality } from './settings3d';
 import { fir, gingerbread, sleigh, snowman } from './winterProps';
 
-const R = toWorld(RING_RADIUS);
+/** The clearing is designed on a 360 px disc and played this much larger. */
+const S = WINTER_SCALE_PCT / 100;
+const FULL = mapRadius('winter');
+const R = toWorld(FULL);
 const ICE = 0x367aa9;
 const SNOW = 0xd7f2fa;
 const GOLD = 0xffdc99;
 const LIGHTS = [GOLD, 0xff7b81, 0xaaf2cf, 0x94dff8];
 
 function shape(scale = 1): THREE.Shape {
-  const points = WINTER_OUTLINE.map(([x, y]) => new THREE.Vector2(x * scale, -y * scale));
+  const points = WINTER_OUTLINE.map(([x, y]) => new THREE.Vector2(x * scale * S, -y * scale * S));
   return new THREE.Shape(points);
 }
 
@@ -30,7 +33,7 @@ function boundary(inset: number, color: number, y: number): THREE.Mesh<THREE.Buf
   for (let i = 0; i < WINTER_OUTLINE.length; i++) {
     const [ax, az] = WINTER_OUTLINE[i]!;
     const [bx, bz] = WINTER_OUTLINE[(i + 1) % WINTER_OUTLINE.length]!;
-    vertices.push(ax, y, az, bx, y, bz, bx * inset, y, bz * inset, ax, y, az, bx * inset, y, bz * inset, ax * inset, y, az * inset);
+    vertices.push(ax * S, y, az * S, bx * S, y, bz * S, bx * S * inset, y, bz * S * inset, ax * S, y, az * S, bx * S * inset, y, bz * S * inset, ax * S * inset, y, az * S * inset);
   }
   const geom = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
   return new THREE.Mesh(geom, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
@@ -85,11 +88,11 @@ function iceSurface(high: boolean): THREE.Group {
   const ice = new THREE.MeshBasicMaterial({ color: ICE, transparent: true, opacity: 0.78, depthWrite: false });
   const line = new THREE.LineBasicMaterial({ color: 0xa9efff, transparent: true, opacity: 0.75 });
   for (const { x, y, rx, ry } of WINTER_ICE) {
-    const geom = new THREE.CircleGeometry(1, 36).rotateX(-Math.PI / 2).scale(rx, 1, ry).translate(x, 0.52, y);
+    const geom = new THREE.CircleGeometry(1, 36).rotateX(-Math.PI / 2).scale(rx * S, 1, ry * S).translate(x * S, 0.52, y * S);
     group.add(new THREE.Mesh(geom, ice));
     const streaks: THREE.Vector3[] = [];
-    for (const x0 of [-18, 0, 18]) {
-      streaks.push(new THREE.Vector3(x + x0 - 14, 0.65, y + 7), new THREE.Vector3(x + x0 + 8, 0.65, y - 9));
+    for (const x0 of [-30, -15, 0, 15, 30]) {
+      streaks.push(new THREE.Vector3((x + x0 - 14) * S, 0.65, (y + 7) * S), new THREE.Vector3((x + x0 + 8) * S, 0.65, (y - 9) * S));
     }
     group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(streaks), line));
   }
@@ -99,7 +102,9 @@ function iceSurface(high: boolean): THREE.Group {
 function decoratedBanks(high: boolean): THREE.Mesh {
   const parts: THREE.BufferGeometry[] = [];
   const builders = { tree: fir, snowman, sleigh, cookie: gingerbread };
-  for (const [kind, x, z, s] of WINTER_DECORATIONS) {
+  for (const [kind, dx, dz, s] of [...WINTER_DECORATIONS, ...WINTER_FAR_DECORATIONS]) {
+    const x = dx * S;
+    const z = dz * S;
     parts.push(painted(new THREE.SphereGeometry(kind === 'tree' ? 25 : 21, 12, 6).scale(s, 0.21, 0.76 * s), solid(0xa6cbdc)).translate(x, -3.5, z));
     for (const part of builders[kind]()) {
       const scale = kind === 'cookie' ? s * 1.45 : s;
@@ -110,9 +115,9 @@ function decoratedBanks(high: boolean): THREE.Mesh {
   for (let i = 0; i < WINTER_OUTLINE.length; i++) {
     const [x, z] = WINTER_OUTLINE[i]!;
     const [nextX, nextZ] = WINTER_OUTLINE[(i + 1) % WINTER_OUTLINE.length]!;
-    for (const f of [0.2, 0.7]) {
-      const px = (x + (nextX - x) * f) * 1.02;
-      const pz = (z + (nextZ - z) * f) * 1.02;
+    for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+      const px = (x + (nextX - x) * f) * 1.02 * S;
+      const pz = (z + (nextZ - z) * f) * 1.02 * S;
       parts.push(painted(new THREE.SphereGeometry(3.2, 7, 5), solid(LIGHTS[i % LIGHTS.length]!)).translate(px, 5, pz));
     }
   }
@@ -124,17 +129,19 @@ function decoratedBanks(high: boolean): THREE.Mesh {
 
 function snowTunnel(tunnel: (typeof WINTER_TUNNELS)[number]): THREE.Group {
   const group = new THREE.Group();
-  const r = tunnel.width / 2;
+  const length = tunnel.length * S;
+  const r = (tunnel.width * S) / 2;
   const h = 43;
-  const roof = new THREE.CylinderGeometry(r, r, tunnel.length, 20, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).translate(0, h, 0);
+  const arch = 0.6; // flattened so the vault stays low next to the cars
+  const roof = new THREE.CylinderGeometry(r, r, length, 20, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, arch, 1).translate(0, h, 0);
   group.add(new THREE.Mesh(roof, new THREE.MeshBasicMaterial({ color: 0xc6f4ff, side: THREE.DoubleSide, transparent: true, opacity: 0.24, depthWrite: false })));
   const ribs: THREE.BufferGeometry[] = [];
   for (const f of [-0.5, -0.25, 0, 0.25, 0.5]) {
-    const x = f * tunnel.length;
+    const x = f * length;
     const points = [new THREE.Vector3(x, 8, r)];
     for (let i = 0; i <= 12; i++) {
       const a = i * Math.PI / 12;
-      points.push(new THREE.Vector3(x, h + Math.sin(a) * r, Math.cos(a) * r));
+      points.push(new THREE.Vector3(x, h + Math.sin(a) * r * arch, Math.cos(a) * r));
     }
     points.push(new THREE.Vector3(x, 8, -r));
     const curve = new THREE.CatmullRomCurve3(points);
@@ -150,16 +157,16 @@ function snowTunnel(tunnel: (typeof WINTER_TUNNELS)[number]): THREE.Group {
   group.add(new THREE.Mesh(mergeGeometries(ribs)!, new THREE.MeshLambertMaterial({ vertexColors: true })));
   for (const rib of ribs) rib.dispose();
   group.rotation.y = -tunnel.turn * Math.PI / 180;
-  group.position.set(tunnel.x, 0, tunnel.y);
+  group.position.set(tunnel.x * S, 0, tunnel.y * S);
   return group;
 }
 
 function flakes(count: number): THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial> {
   const positions = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
-    positions[3 * i] = (i * 181 + 61) % 880 - 440;
+    positions[3 * i] = (i * 181 + 61) % 1500 - 750;
     positions[3 * i + 1] = (i * 97 + 24) % 160;
-    positions[3 * i + 2] = (i * 311 + 45) % 880 - 440;
+    positions[3 * i + 2] = (i * 311 + 45) % 1500 - 750;
   }
   const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3));
   const snow = new THREE.Points(geometry, new THREE.PointsMaterial({ size: 2, color: 0xe7fbff, transparent: true, opacity: 0.7, depthWrite: false }));
@@ -177,13 +184,13 @@ export class WinterArena {
 
   constructor(quality: Quality) {
     const high = quality === 'high';
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(1900, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1d3b51 }));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(2800, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1d3b51 }));
     ground.position.y = -150;
     const base = bank(1, 19, -LOST_DROP - 19, 0x315e80);
     const lip = boundary(0.973, 0xc0e7eb, -7.5);
     lip.scale.setScalar(1.034);
     this.floor = iceSurface(high);
-    this.snow = flakes(high ? 112 : 48);
+    this.snow = flakes(high ? 260 : 110);
     this.group.add(
       ground, bank(1.19, 15, -33, 0x86b3ce), bank(1.038, 18, -LOST_DROP - 19, 0x739bb1),
       base, lip, this.floor, this.preview, this.edge, this.snow, decoratedBanks(high),
@@ -192,12 +199,12 @@ export class WinterArena {
   }
 
   update(dt: number, radius: number, previewRadius: number): void {
-    const scale = radius / RING_RADIUS;
+    const scale = radius / FULL;
     this.floor.scale.set(scale, 1, scale);
-    this.edge.visible = radius < RING_RADIUS - 1;
+    this.edge.visible = radius < FULL - 1;
     this.edge.scale.set(scale, 1, scale);
     this.preview.visible = previewRadius > 0;
-    const previewScale = previewRadius / RING_RADIUS;
+    const previewScale = previewRadius / FULL;
     this.preview.scale.set(previewScale, 1, previewScale);
     const still = reducedEffects();
     this.clock += dt;

@@ -5,7 +5,7 @@ import {
   PLAYER_COLORS,
   POWERUP_BLINK_TICKS,
   PU_GHOST,
-  RING_RADIUS,
+  mapRadius,
   TICK_RATE,
   TUNING,
   WINTER_ICE,
@@ -72,7 +72,7 @@ export class Minimap {
 
     const g = this.g;
     const half = SIZE / 2;
-    const scale = (half - PAD) / RING_RADIUS; // CSS pixels per sub-unit
+    const scale = (half - PAD) / mapRadius(state.arenaMap); // CSS pixels per sub-unit
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, SIZE, SIZE);
 
@@ -89,7 +89,7 @@ export class Minimap {
     g.rotate(turn);
     g.scale(scale, scale);
 
-    const full = RING_RADIUS;
+    const full = mapRadius(state.arenaMap);
     g.fillStyle = 'rgba(70, 52, 96, 0.55)';
     traceArena(g, full, state.arenaMap);
     g.fill();

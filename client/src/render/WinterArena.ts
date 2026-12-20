@@ -1,14 +1,17 @@
 import Phaser from 'phaser';
-import { ARENA_RADIUS_PX, WINTER_DECORATIONS, WINTER_ICE, WINTER_OUTLINE, WINTER_TUNNELS } from '@masinute/shared';
+import { ARENA_RADIUS_PX, WINTER_DECORATIONS, WINTER_FAR_DECORATIONS, WINTER_SCALE_PCT, WINTER_ICE, WINTER_OUTLINE, WINTER_TUNNELS } from '@masinute/shared';
 import { reducedEffects } from '../settings';
 import { ARENA_CX, ARENA_CY, DEPTH } from './layout';
 import { drawGingerbread } from './powerupTextures';
 
-const OUTER = ARENA_RADIUS_PX + 42;
+/** The drawings are made on a 360 px design disc; the textures are rendered at the play size. */
+const S = WINTER_SCALE_PCT / 100;
+const OUTER = ARENA_RADIUS_PX + 78;
 const SNOW = '#ecfbff';
 const PINE = '#267566';
 const RED = '#ec5365';
 const GOLD = '#ffe09c';
+const FULL_PX = ARENA_RADIUS_PX * S;
 
 function outline(g: CanvasRenderingContext2D): void {
   g.beginPath();
@@ -154,18 +157,18 @@ function drawBanks(g: CanvasRenderingContext2D): void {
   }
   outline(g);
   g.lineJoin = 'round';
-  g.lineWidth = 26;
+  g.lineWidth = 26 / S;
   g.strokeStyle = '#294960';
   g.stroke();
-  g.lineWidth = 16;
+  g.lineWidth = 16 / S;
   g.strokeStyle = '#c4e5e9';
   g.stroke();
   g.fillStyle = '#264962';
   g.fill();
-  for (const [kind, x, y, scale] of WINTER_DECORATIONS) {
+  for (const [kind, x, y, scale] of [...WINTER_DECORATIONS, ...WINTER_FAR_DECORATIONS]) {
     g.save();
     g.translate(x, y);
-    g.scale(scale, scale);
+    g.scale(scale / S, scale / S);
     if (kind === 'tree') tree(g);
     else if (kind === 'snowman') snowman(g);
     else if (kind === 'sleigh') sleigh(g);
@@ -176,11 +179,11 @@ function drawBanks(g: CanvasRenderingContext2D): void {
     const [x, y] = WINTER_OUTLINE[i]!;
     const [nx, ny] = WINTER_OUTLINE[(i + 1) % WINTER_OUTLINE.length]!;
     const color = [GOLD, '#ef7a82', '#9ff2d2', '#b6e9ff'][i % 4]!;
-    for (const f of [0.2, 0.7]) {
+    for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) {
       const px = (x + (nx - x) * f) * 1.02;
       const py = (y + (ny - y) * f) * 1.02;
-      ellipse(g, '#ecf7f6', px, py, 5, 5);
-      ellipse(g, color, px, py, 3.3, 3.3);
+      ellipse(g, '#ecf7f6', px, py, 5 / S, 5 / S);
+      ellipse(g, color, px, py, 3.3 / S, 3.3 / S);
     }
   }
 }
@@ -193,7 +196,7 @@ function drawTunnels(g: CanvasRenderingContext2D): void {
     g.fillStyle = '#20768b42';
     g.fillRect(-length / 2, -width / 2, length, width);
     g.strokeStyle = '#e8ffffa8';
-    g.lineWidth = 6;
+    g.lineWidth = 6 / S;
     g.lineCap = 'round';
     for (const side of [-1, 1]) {
       g.beginPath();
@@ -216,8 +219,9 @@ function drawTunnels(g: CanvasRenderingContext2D): void {
 
 function texture(scene: Phaser.Scene, key: string, radius: number, draw: (g: CanvasRenderingContext2D) => void): string {
   if (!scene.textures.exists(key)) {
-    const tex = scene.textures.createCanvas(key, 2 * radius, 2 * radius)!;
-    tex.context.translate(radius, radius);
+    const tex = scene.textures.createCanvas(key, Math.ceil(2 * radius * S), Math.ceil(2 * radius * S))!;
+    tex.context.translate(tex.width / 2, tex.height / 2);
+    tex.context.scale(S, S);
     draw(tex.context);
     tex.refresh();
   }
@@ -236,13 +240,13 @@ export class WinterArena {
   }
 
   update(time: number, radius: number, preview = 0): void {
-    this.floor.setScale(radius / ARENA_RADIUS_PX);
+    this.floor.setScale(radius / FULL_PX);
     this.edge.clear();
-    const shrink = radius < ARENA_RADIUS_PX - 0.5;
+    const shrink = radius < FULL_PX - 0.5;
     if (!preview && !shrink) return;
     const pulse = reducedEffects() ? 0.85 : 0.63 + 0.23 * Math.sin(time / 155);
     const color = preview ? 0xffd681 : 0xff637c;
-    const s = (preview || radius) / ARENA_RADIUS_PX;
+    const s = (preview || radius) / FULL_PX * S;
     this.edge.lineStyle(5, color, pulse);
     this.edge.beginPath();
     WINTER_OUTLINE.forEach(([x, y], i) => {
