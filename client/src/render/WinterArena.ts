@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { ARENA_RADIUS_PX, WINTER_DECORATIONS, WINTER_FAR_DECORATIONS, WINTER_SCALE_PCT, WINTER_ICE, WINTER_OUTLINE, WINTER_TUNNELS } from '@masinute/shared';
 import { reducedEffects } from '../settings';
-import { ARENA_CX, ARENA_CY, DEPTH } from './layout';
+import { ARENA_CX, ARENA_CY, DEPTH, GAME_H, GAME_W } from './layout';
 import { drawGingerbread } from './powerupTextures';
 
 /** The drawings are made on a 360 px design disc; the textures are rendered at the play size. */
@@ -226,6 +226,21 @@ function texture(scene: Phaser.Scene, key: string, radius: number, draw: (g: Can
     tex.refresh();
   }
   return key;
+}
+
+export function drawWinterBackdrop(scene: Phaser.Scene): Phaser.GameObjects.Layer {
+  const layer = scene.add.layer();
+  const x = GAME_W / 2;
+  const y = GAME_H / 2;
+  const banks = scene.add.image(x, y, texture(scene, 'winter-banks', OUTER, drawBanks));
+  const scale = Math.max(GAME_W, GAME_H) / banks.width;
+  layer.add([
+    banks.setScale(scale),
+    scene.add.image(x, y, texture(scene, 'winter-floor', ARENA_RADIUS_PX, drawFloor)).setScale(scale),
+    scene.add.image(x, y, texture(scene, 'winter-tunnels', ARENA_RADIUS_PX, drawTunnels)).setScale(scale),
+    scene.add.rectangle(x, y, GAME_W, GAME_H, 0x09172d, 0.53),
+  ]);
+  return layer;
 }
 
 export class WinterArena {

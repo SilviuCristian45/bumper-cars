@@ -1,3 +1,4 @@
+import { mapRadius } from '@masinute/shared';
 import type { GameTransport } from '@client/net/GameTransport';
 import type { Route, ScreenHost } from '@client/screens/host';
 import { showIntro } from '@client/screens/intro';
@@ -167,13 +168,15 @@ export class App {
    * their shaders) there would only delay getting back into the game.
    */
   private updateDemo(dtMs: number): void {
+    const map = (this.key === 'lobby' ? this.lobbyTransport?.getState().arenaMap : undefined) ?? 'classic';
     this.shownMs += dtMs;
     if (!this.demo && this.shownMs < DEMO_DELAY_MS) {
+      this.world.updateArena(map, dtMs / 1000, mapRadius(map), 0);
       this.world.rig.orbit(dtMs / 1000);
       return;
     }
-    this.demo ??= new Demo(this.world);
-    this.demo.update(dtMs);
+    this.demo ??= new Demo(this.world, map);
+    this.demo.update(dtMs, map);
   }
 
   private stopDemo(): void {

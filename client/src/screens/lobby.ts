@@ -25,6 +25,7 @@ import { fullscreenOnFirstTap } from '../ui/fullscreen';
 import { requireLandscape } from '../ui/orientation';
 import { notifyPresence } from '../ui/presence';
 import type { ScreenHost } from './host';
+import { ARENA_LABELS, powerupGuideButton } from './powerupGuide';
 
 interface PlayerRow {
   row: HTMLElement;
@@ -129,9 +130,10 @@ export class LobbyScreen {
     const rules = [
       `Ultimul rămas pe ring +${POINTS_ROUND_WIN} · scoți pe cineva din ring +${POINTS_KNOCKOUT} · ieși singur ${POINTS_SELF_OUT}`,
       'Punctul de scos e al celui care l-a lovit ultimul (în 3 secunde).',
-      'Power-up-uri: treci peste ele ca să le iei (claxon, mici, colac, ulei, țuică, arcuri, suc, proteină, fantomă).',
     ];
-    return el('div', { class: 'lobby-players' }, [this.countText, list, el('p', { class: 'rules', text: rules.join('\n') })]);
+    return el('div', { class: 'lobby-players' }, [
+      this.countText, list, el('p', { class: 'rules', text: rules.join('\n') }), powerupGuideButton(this.host.life),
+    ]);
   }
 
   private createSide(): HTMLElement {
@@ -157,7 +159,7 @@ export class LobbyScreen {
     this.freqSlider.addEventListener('input', () => this.transport.send({ type: 'powerupFreq', level: Number(this.freqSlider.value) }));
     this.freqText = el('div', { class: 'freq-text' });
     this.arenaSelect = el('select', { attrs: { 'aria-label': 'Hartă' } }, ARENA_MAPS.map((map) =>
-      el('option', { text: map === 'winter' ? 'Poiana de Crăciun' : 'Bâlciul clasic', attrs: { value: map } }),
+      el('option', { text: ARENA_LABELS[map], attrs: { value: map } }),
     ));
     this.arenaSelect.addEventListener('change', () => {
       const map = ARENA_MAPS.find((option) => option === this.arenaSelect.value);

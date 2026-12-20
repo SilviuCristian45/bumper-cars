@@ -62,7 +62,7 @@ export function isTyping(): boolean {
 
 /** Whether a modal dialog is open (keys then belong to it). */
 export function dialogOpen(): boolean {
-  return !!document.querySelector('.modal-backdrop');
+  return !!document.querySelector('.modal-backdrop, dialog[open]');
 }
 
 /** A page-wide key handler for as long as `life` lasts; skipped while typing, on a focused button (it has its own Enter) or under a dialog. */

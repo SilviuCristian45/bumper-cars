@@ -8,6 +8,7 @@ import {
   runTick,
   startMatch,
   TICK_MS,
+  type ArenaMap,
   type GameEvent,
   type GameState,
 } from '@masinute/shared';
@@ -24,14 +25,14 @@ const MAX_FRAME_MS = 250;
  */
 export class Demo {
   private state!: GameState;
-  private readonly blend = new TickBlend();
+  private blend = new TickBlend();
   private board: Board;
   private acc = 0;
   private events: GameEvent[] = [];
 
-  constructor(private world: World) {
+  constructor(private world: World, map: ArenaMap) {
     this.board = new Board(world, '');
-    this.restart();
+    this.restart(map);
   }
 
   /** The world was rebuilt (quality changed). */
@@ -41,12 +42,16 @@ export class Demo {
     this.board = new Board(world, '');
   }
 
-  update(dtMs: number): void {
+  update(dtMs: number, map: ArenaMap): void {
+    if (map !== this.state.arenaMap) {
+      this.acc = 0;
+      this.restart(map);
+    }
     this.acc += Math.min(dtMs, MAX_FRAME_MS);
     while (this.acc >= TICK_MS) {
       this.acc -= TICK_MS;
       this.events.push(...runTick(this.state, []));
-      if (this.state.phase === 'finished') this.restart();
+      if (this.state.phase === 'finished') this.restart(map);
     }
     this.blend.push(this.state);
     const view = this.blend.view(Math.min(1, this.acc / TICK_MS));
@@ -62,8 +67,10 @@ export class Demo {
     this.board.dispose();
   }
 
-  private restart(): void {
+  private restart(map: ArenaMap): void {
+    this.blend = new TickBlend();
     this.state = createGameState({ code: 'DEMO3D', seed: Math.random().toString(36).slice(2) });
+    this.state.arenaMap = map;
     LEVELS.forEach((level, i) => addPlayer(this.state, `d${i}`, BOT_NAMES[i] ?? `Bot ${i}`, true, level));
     // Bots never become host on their own; one acts as host so startMatch accepts the setup.
     this.state.hostId = 'd0';
