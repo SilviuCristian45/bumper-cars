@@ -184,7 +184,9 @@ export class MatchExperience {
           ? 'Duel curat · fără power-up-uri, ringul se strânge rapid'
           : state.arenaMap === 'winter' && state.round === 1
             ? 'Poiana de Crăciun · zonele albastre alunecă'
-            : '';
+            : state.arenaMap === 'salina' && state.round === 1
+              ? '🧂 Salina Turda · stâlpii de sare aruncă ca la pinball, jeturile verzi accelerează!'
+              : '';
     const text = warning
       ? `Ringul se strânge în ${Math.ceil(remaining / TICK_RATE)}…`
       : playing && state.roundTick <= COUNTDOWN_TICKS

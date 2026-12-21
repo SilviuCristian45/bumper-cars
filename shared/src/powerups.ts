@@ -34,7 +34,7 @@ import {
   TICK_RATE,
   WINTER_POWERUP_KINDS,
 } from './constants';
-import { arenaLimit, outsideArena } from './arenaMap';
+import { arenaLimit, nearSalinaPillar, outsideArena } from './arenaMap';
 import { ANGLE_STEPS, icos, idiv, isin, isqrt, TRIG_ONE } from './fixed';
 import { carRadius, isGhost, markHit, massOf } from './physics';
 import { roundPowerupFrequency, roundPowerups } from './roundRules';
@@ -235,6 +235,7 @@ function spawn(state: GameState, players: PlayerState[], events: GameEvent[]): b
     const x = idiv(r * icos(angle), TRIG_ONE);
     const y = idiv(r * isin(angle), TRIG_ONE);
     if (state.arenaMap === 'winter' && arenaLimit(x, y, state.ringRadius, state.arenaMap) - r < POWERUP_EDGE_MARGIN) continue;
+    if (state.arenaMap === 'salina' && nearSalinaPillar(x, y, state.ringRadius, POWERUP_RADIUS + CAR_RADIUS)) continue;
     const nearCar = players.some((p) => p.alive && dist2(p.x, p.y, x, y) < POWERUP_CAR_CLEARANCE * POWERUP_CAR_CLEARANCE);
     const nearItem = others.some((o) => dist2(o.x, o.y, x, y) < POWERUP_SPACING * POWERUP_SPACING);
     if (nearCar || nearItem) continue;

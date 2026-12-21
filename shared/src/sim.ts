@@ -14,7 +14,7 @@ import {
 } from './constants';
 import { clamp, idiv } from './fixed';
 import { computeStandings, sortedPlayers, startRound } from './match';
-import { collide, driveCar, isOutside } from './physics';
+import { applySalinaVent, collide, collideSalinaPillars, driveCar, isOutside } from './physics';
 import { mapRadius, onWinterIce, type ArenaMap } from './arenaMap';
 import { powerupsAfterCollide, powerupsBeforeDrive, rescue } from './powerups';
 import { ROUND_SHRINK, roundVariant, type RoundVariant } from './roundRules';
@@ -119,9 +119,13 @@ export function step(state: GameState): GameEvent[] {
       }
     }
     driveCar(p, oiled.has(p.id), state.arenaMap === 'winter' && onWinterIce(p.x, p.y, state.ringRadius));
+    if (state.arenaMap === 'salina') applySalinaVent(p, state.ringRadius);
   }
   for (let i = 0; i < racing.length; i++) {
     for (let j = i + 1; j < racing.length; j++) collide(racing[i]!, racing[j]!, state.tick, events);
+  }
+  if (state.arenaMap === 'salina') {
+    for (const p of racing) collideSalinaPillars(p, state.ringRadius, events);
   }
   powerupsAfterCollide(state, players, events);
   for (const p of racing) {

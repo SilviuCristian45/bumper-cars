@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { GameTransport } from '../net/GameTransport';
+import { drawSalinaBackdrop } from '../render/SalinaArena';
 import { ensureTextures } from '../render/textures';
 import { drawWinterBackdrop } from '../render/WinterArena';
 import { LobbyScreen } from '../screens/lobby';
@@ -16,6 +17,7 @@ export class LobbyScene extends Phaser.Scene {
   private screen!: LobbyScreen;
   private classic: Phaser.GameObjects.Layer | undefined;
   private winter: Phaser.GameObjects.Layer | undefined;
+  private salina: Phaser.GameObjects.Layer | undefined;
 
   constructor() {
     super('lobby');
@@ -27,7 +29,7 @@ export class LobbyScene extends Phaser.Scene {
 
   create(): void {
     ensureTextures(this);
-    this.classic = this.winter = undefined;
+    this.classic = this.winter = this.salina = undefined;
     this.syncBackdrop();
     this.screen = new LobbyScreen(phaserHost(this), this.transport);
   }
@@ -38,10 +40,12 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private syncBackdrop(): void {
-    const winter = this.transport.getState().arenaMap === 'winter';
-    if (winter) this.winter ??= drawWinterBackdrop(this);
+    const map = this.transport.getState().arenaMap;
+    if (map === 'winter') this.winter ??= drawWinterBackdrop(this);
+    else if (map === 'salina') this.salina ??= drawSalinaBackdrop(this);
     else this.classic ??= drawBackdrop(this);
-    this.winter?.setVisible(winter);
-    this.classic?.setVisible(!winter);
+    this.winter?.setVisible(map === 'winter');
+    this.salina?.setVisible(map === 'salina');
+    this.classic?.setVisible(map === 'classic');
   }
 }

@@ -45,7 +45,7 @@ interface PlayerRow {
 const COPIED_MS = 1500;
 /** Phones share the invite through the system sheet (WhatsApp...); desktops copy the link. */
 const SHARE_LABEL = isTouch ? '📤 Trimite invitația' : '🔗 Copiază link';
-const ARENA_ICONS: Record<ArenaMap, string> = { classic: '🎡', winter: '❄️' };
+const ARENA_ICONS: Record<ArenaMap, string> = { classic: '🎡', winter: '❄️', salina: '🧂' };
 
 interface ModePreset {
   id: string;
@@ -63,6 +63,7 @@ const MODE_PRESETS: readonly ModePreset[] = [
 ];
 
 const LOBBY_TIPS: readonly string[] = [
+  '🧂 Încearcă noua hartă Salina Turda: stâlpii de sare te aruncă ca la pinball, iar jeturile verzi te accelerează!',
   '💨 Apasă T (sau 1) în timpul meciului ca să împutești situația cu un pârț!',
   '🎅 În modul 3D îi poți alege ca șoferi pe Moș Crăciun și Frosty!',
   '👑 Scoate 3 rivali la rând și toată arena află că ai apucături de dominatoare!',

@@ -2,9 +2,15 @@ import * as THREE from 'three';
 import {
   ANGLE_STEPS,
   ARENA_RADIUS_PX,
+  FP,
   PLAYER_COLORS,
   POWERUP_BLINK_TICKS,
   PU_GHOST,
+  SALINA_PILLAR_RADIUS,
+  SALINA_PILLARS,
+  SALINA_VENT_RADIUS,
+  SALINA_VENTS,
+  salinaPillarActive,
   mapRadius,
   TICK_RATE,
   TUNING,
@@ -96,11 +102,12 @@ export class Minimap {
     const ring = view.ringRadius;
     const shrunk = ring < full - 1;
     const winter = state.arenaMap === 'winter';
-    g.fillStyle = winter ? 'rgba(140, 213, 227, 0.64)' : 'rgba(150, 140, 175, 0.5)';
+    const salina = state.arenaMap === 'salina';
+    g.fillStyle = winter ? 'rgba(140, 213, 227, 0.64)' : salina ? 'rgba(72, 102, 118, 0.72)' : 'rgba(150, 140, 175, 0.5)';
     traceArena(g, ring, state.arenaMap);
     g.fill();
     g.lineWidth = (shrunk ? 2 : 1.5) / scale;
-    g.strokeStyle = shrunk ? '#ff4d5e' : 'rgba(255, 209, 102, 0.8)';
+    g.strokeStyle = shrunk ? '#ff4d5e' : salina ? 'rgba(111, 230, 220, 0.85)' : 'rgba(255, 209, 102, 0.8)';
     g.stroke();
     if (winter) {
       const s = ring / ARENA_RADIUS_PX;
@@ -108,6 +115,21 @@ export class Minimap {
       for (const { x, y, rx, ry } of WINTER_ICE) {
         g.beginPath();
         g.ellipse(x * s, y * s, rx * s, ry * s, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+    } else if (salina) {
+      g.fillStyle = 'rgba(22, 201, 189, 0.45)';
+      for (const v of SALINA_VENTS) {
+        if (Math.hypot(v.x * FP, v.y * FP) + SALINA_VENT_RADIUS > ring) continue;
+        g.beginPath();
+        g.arc(v.x * FP, v.y * FP, SALINA_VENT_RADIUS, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = '#b4fff8';
+      for (const p of SALINA_PILLARS) {
+        if (!salinaPillarActive(p, ring)) continue;
+        g.beginPath();
+        g.arc(p.x * FP, p.y * FP, SALINA_PILLAR_RADIUS, 0, Math.PI * 2);
         g.fill();
       }
     }

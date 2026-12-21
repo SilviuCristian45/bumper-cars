@@ -31,6 +31,7 @@ import { TouchInput } from '../input/TouchInput';
 import type { GameTransport } from '../net/GameTransport';
 import type { RenderView } from '../net/view';
 import { Arena } from '../render/Arena';
+import { SalinaArena } from '../render/SalinaArena';
 import { WinterArena } from '../render/WinterArena';
 import { CarView } from '../render/CarView';
 import { playSfx, type SfxName } from '../audio/sfx';
@@ -77,7 +78,7 @@ export class GameScene extends Phaser.Scene {
   private debug?: DebugOverlay;
   private tune?: TunePanel;
   private unsubscribe?: () => void;
-  private arena!: Arena | WinterArena;
+  private arena!: Arena | WinterArena | SalinaArena;
   private powerups!: PowerupLayer;
   private hud!: Hud;
   /** Winter: the world is drawn zoomed out by the main camera, the HUD by this unzoomed one. */
@@ -133,9 +134,11 @@ export class GameScene extends Phaser.Scene {
     requireLandscape(sceneLifetime(this));
     keepScreenOn(sceneLifetime(this));
     const disarmFullscreen = fullscreenOnFirstTap();
-    const winter = this.transport.getState().arenaMap === 'winter';
-    this.cameras.main.setBackgroundColor(winter ? '#10263a' : '#120a24');
-    this.arena = winter ? new WinterArena(this) : new Arena(this);
+    const map = this.transport.getState().arenaMap;
+    const winter = map === 'winter';
+    const salina = map === 'salina';
+    this.cameras.main.setBackgroundColor(winter ? '#10263a' : salina ? '#09131c' : '#120a24');
+    this.arena = winter ? new WinterArena(this) : salina ? new SalinaArena(this) : new Arena(this);
     this.powerups = new PowerupLayer(this);
     const leftHanded = isTouch && getSetting('leftHanded');
     this.hud = new Hud(this, leftHanded);

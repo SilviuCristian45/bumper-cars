@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { mapRadius, type ArenaMap } from '@masinute/shared';
 import { Arena } from './Arena';
 import { CameraRig } from './CameraRig';
+import { SalinaArena } from './SalinaArena';
 import { Scenery } from './Scenery';
 import { WinterArena } from './WinterArena';
 import type { Quality } from './settings3d';
@@ -13,6 +14,7 @@ import { toWorld } from './coords';
 
 const BG = 0x120a24;
 const WINTER_BG = 0x092339;
+const SALINA_BG = 0x09131c;
 
 /**
  * Everything that does not depend on which match is shown: renderer, scene, lights, the ring, the
@@ -25,6 +27,7 @@ export class World {
   readonly arena: Arena;
   readonly scenery: Scenery;
   private winter: WinterArena | undefined;
+  private salina: SalinaArena | undefined;
   private readonly sun: THREE.DirectionalLight;
   private arenaMap: ArenaMap = 'classic';
   private readonly composer: EffectComposer | null = null;
@@ -83,17 +86,24 @@ export class World {
       this.arenaMap = map;
       if (this.quality === 'high') this.fitShadow(map);
       const winter = map === 'winter';
+      const salina = map === 'salina';
       if (winter && !this.winter) {
         this.winter = new WinterArena(this.quality);
         this.scene.add(this.winter.group);
       }
+      if (salina && !this.salina) {
+        this.salina = new SalinaArena(this.quality);
+        this.scene.add(this.salina.group);
+      }
       if (this.winter) this.winter.group.visible = winter;
-      this.arena.group.visible = this.scenery.group.visible = !winter;
-      const sky = winter ? WINTER_BG : BG;
+      if (this.salina) this.salina.group.visible = salina;
+      this.arena.group.visible = this.scenery.group.visible = map === 'classic';
+      const sky = winter ? WINTER_BG : salina ? SALINA_BG : BG;
       (this.scene.background as THREE.Color).setHex(sky);
       this.scene.fog!.color.setHex(sky);
     }
     if (map === 'winter') this.winter?.update(dt, radius, preview);
+    else if (map === 'salina') this.salina?.update(dt, radius, preview);
     else this.arena.update(dt, radius, preview);
   }
 

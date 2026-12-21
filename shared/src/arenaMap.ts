@@ -1,9 +1,59 @@
 import { FP, RING_RADIUS } from './constants';
 import { ANGLE_STEPS, icos, idiv, isin, isqrt, TRIG_ONE } from './fixed';
 
-export type ArenaMap = 'classic' | 'winter';
-export const ARENA_MAPS = ['classic', 'winter'] as const;
+export type ArenaMap = 'classic' | 'winter' | 'salina';
+export const ARENA_MAPS = ['classic', 'winter', 'salina'] as const;
 export const ARENA_RADIUS_PX = RING_RADIUS / FP;
+
+/** Salina Turda: 3 elastic salt crystal pillars arranged around the chamber (px). */
+export const SALINA_PILLAR_RADIUS_PX = 24;
+export const SALINA_PILLAR_RADIUS = SALINA_PILLAR_RADIUS_PX * FP;
+export const SALINA_PILLARS: readonly { readonly x: number; readonly y: number }[] = [
+  { x: 0, y: -172 },
+  { x: 149, y: 86 },
+  { x: -149, y: 86 },
+];
+
+/** Salina Turda: 3 glowing brine geyser vents that give cars a speed surge (px). */
+export const SALINA_VENT_RADIUS_PX = 30;
+export const SALINA_VENT_RADIUS = SALINA_VENT_RADIUS_PX * FP;
+export const SALINA_VENTS: readonly { readonly x: number; readonly y: number }[] = [
+  { x: 134, y: -77 },
+  { x: -134, y: -77 },
+  { x: 0, y: 155 },
+];
+
+/** A salt pillar stays up while the ring covers it with margin; once the ring shrinks past it, it sinks. */
+export function salinaPillarActive(pillar: { readonly x: number; readonly y: number }, ringRadius: number): boolean {
+  const dist = isqrt(pillar.x * pillar.x + pillar.y * pillar.y) * FP;
+  return dist + SALINA_PILLAR_RADIUS + 8 * FP <= ringRadius;
+}
+
+/** True when (x, y) is within `clearance` sub-units of any active salt pillar. */
+export function nearSalinaPillar(x: number, y: number, ringRadius: number, clearance: number): boolean {
+  const limit = SALINA_PILLAR_RADIUS + clearance;
+  const limit2 = limit * limit;
+  for (const p of SALINA_PILLARS) {
+    if (!salinaPillarActive(p, ringRadius)) continue;
+    const dx = x - p.x * FP;
+    const dy = y - p.y * FP;
+    if (dx * dx + dy * dy < limit2) return true;
+  }
+  return false;
+}
+
+/** True when (x, y) is over an active brine boost vent inside Salina Turda. */
+export function onSalinaVent(x: number, y: number, ringRadius: number): boolean {
+  const r2 = SALINA_VENT_RADIUS * SALINA_VENT_RADIUS;
+  for (const v of SALINA_VENTS) {
+    const dist = isqrt(v.x * v.x + v.y * v.y) * FP;
+    if (dist + SALINA_VENT_RADIUS > ringRadius) continue;
+    const dx = x - v.x * FP;
+    const dy = y - v.y * FP;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
 /** The winter outline is drawn on a 360 px design disc and played this much larger (percent). */
 export const WINTER_SCALE_PCT = 180;
 

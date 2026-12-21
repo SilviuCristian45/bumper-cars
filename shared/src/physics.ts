@@ -2,6 +2,7 @@ import {
   BUMP_EVENT_MIN,
   CAR_MASS,
   CAR_RADIUS,
+  FP,
   GHOST_SEPARATE_STEP,
   HIT_MIN_SPEED,
   INPUT_MAX,
@@ -19,7 +20,14 @@ import {
   TURN_FULL_SPEED,
 } from './constants';
 import { icos, idiv, isin, isqrt, TRIG_ONE, wrapAngle } from './fixed';
-import { outsideArena, type ArenaMap } from './arenaMap';
+import {
+  onSalinaVent,
+  outsideArena,
+  SALINA_PILLAR_RADIUS,
+  SALINA_PILLARS,
+  salinaPillarActive,
+  type ArenaMap,
+} from './arenaMap';
 import { TUNING } from './tuning';
 import type { GameEvent, PlayerState } from './types';
 
@@ -265,4 +273,78 @@ export function markHit(victim: PlayerState, hitter: PlayerState, tick: number, 
 /** True once the car's center is beyond the playable boundary. */
 export function isOutside(p: PlayerState, ringRadius: number, map: ArenaMap = 'classic'): boolean {
   return outsideArena(p.x, p.y, ringRadius, map);
+}
+
+/** Salina Turda: brine geyser vent surges the car forward along its heading (capped at boost speed). */
+export function applySalinaVent(p: PlayerState, ringRadius: number): void {
+  if (!onSalinaVent(p.x, p.y, ringRadius)) return;
+  const fx = icos(p.heading);
+  const fy = isin(p.heading);
+  const surge = 220;
+  p.vx += idiv(fx * surge, TRIG_ONE);
+  p.vy += idiv(fy * surge, TRIG_ONE);
+  const speed = isqrt(p.vx * p.vx + p.vy * p.vy);
+  const cap = TUNING.boostMaxSpeed;
+  if (speed > cap) {
+    p.vx = idiv(p.vx * cap, speed);
+    p.vy = idiv(p.vy * cap, speed);
+  }
+}
+
+/**
+ * Salina Turda: elastic pinball bounce off active salt crystal pillars.
+ * Preserves lastHitBy so players can bank-shot rivals off a pillar straight out of the ring!
+ */
+export function collideSalinaPillars(p: PlayerState, ringRadius: number, events: GameEvent[]): void {
+  if (isGhost(p)) return;
+  const r = carRadius(p);
+  const minDist = r + SALINA_PILLAR_RADIUS;
+  const minDist2 = minDist * minDist;
+
+  for (const pillar of SALINA_PILLARS) {
+    if (!salinaPillarActive(pillar, ringRadius)) continue;
+    const px = pillar.x * FP;
+    const py = pillar.y * FP;
+    const dx = p.x - px;
+    const dy = p.y - py;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= minDist2) continue;
+
+    let nx: number;
+    let ny: number;
+    let dist: number;
+    if (d2 === 0) {
+      nx = TRIG_ONE;
+      ny = 0;
+      dist = 0;
+    } else {
+      dist = isqrt(d2);
+      nx = idiv(dx * TRIG_ONE, dist);
+      ny = idiv(dy * TRIG_ONE, dist);
+    }
+
+    // Push car cleanly outside the pillar.
+    const overlap = minDist - dist;
+    p.x += idiv(overlap * nx, TRIG_ONE);
+    p.y += idiv(overlap * ny, TRIG_ONE);
+
+    // Velocity along outward normal; only bounce if approaching the pillar.
+    const vn = idiv(p.vx * nx + p.vy * ny, TRIG_ONE);
+    if (vn < 0) {
+      // Pinball bounce: reflect with 1.35x restitution plus a minimum kick for crisp feel.
+      const rebound = Math.max(950, idiv(-vn * 235, 100));
+      p.vx += idiv(rebound * nx, TRIG_ONE);
+      p.vy += idiv(rebound * ny, TRIG_ONE);
+      const speed = isqrt(p.vx * p.vx + p.vy * p.vy);
+      const cap = TUNING.boostMaxSpeed;
+      if (speed > cap) {
+        p.vx = idiv(p.vx * cap, speed);
+        p.vy = idiv(p.vy * cap, speed);
+      }
+      p.slideTicks = Math.max(p.slideTicks, idiv(SLIDE_TICKS, 2));
+      const cx = px + idiv(SALINA_PILLAR_RADIUS * nx, TRIG_ONE);
+      const cy = py + idiv(SALINA_PILLAR_RADIUS * ny, TRIG_ONE);
+      events.push({ type: 'spring', playerId: p.id, x: cx, y: cy });
+    }
+  }
 }

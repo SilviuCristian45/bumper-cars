@@ -1,5 +1,5 @@
 import {
-  ARENA_MAPS, POWERUP_KINDS, WINTER_POWERUP_KINDS,
+  POWERUP_KINDS, WINTER_POWERUP_KINDS,
   PU_GHOST, PU_HORN, PU_LIFEBUOY, PU_MICI, PU_OIL, PU_PROTEIN, PU_SODA, PU_SPRINGS, PU_TUICA,
   PU_WINTER_BELL, PU_WINTER_CHAINS, PU_WINTER_COOKIE,
   type ArenaMap,
@@ -9,7 +9,11 @@ import { POWERUP_DRAW, POWERUP_TEX } from '../render/powerupTextures';
 import { el } from '../ui/el';
 import { button, type Lifetime } from '../ui/html';
 
-export const ARENA_LABELS: Record<ArenaMap, string> = { classic: 'Bâlciul clasic', winter: 'Poiana de Crăciun' };
+export const ARENA_LABELS: Record<ArenaMap, string> = {
+  classic: 'Bâlciul clasic',
+  winter: 'Poiana de Crăciun',
+  salina: 'Salina Turda',
+};
 
 const descriptions: Record<number, string> = {
   [PU_HORN]: 'O undă de șoc împinge mașinile din jur, mai puternic pe cele mai apropiate. Contează ca lovitură la punctaj.',
@@ -45,11 +49,16 @@ function createGuide(): HTMLDialogElement {
   const dialog = el('dialog', { class: 'powerup-guide', attrs: { 'aria-labelledby': titleId } });
   const close = button('✕ Închide', () => dialog.close(), 'secondary', 'small');
   close.autofocus = true;
-  const sections = ARENA_MAPS.map((map) => {
-    const kinds = map === 'winter' ? WINTER_POWERUP_KINDS : POWERUP_KINDS;
-    const icon = map === 'winter' ? '❄️' : '🎡';
-    return el('section', {}, [el('h3', { text: `${icon} ${ARENA_LABELS[map]}` }), el('ul', {}, kinds.map(powerupRow))]);
-  });
+  const sections = [
+    el('section', {}, [
+      el('h3', { text: '🎡 Bâlciul clasic & 🧂 Salina Turda' }),
+      el('ul', {}, POWERUP_KINDS.map(powerupRow)),
+    ]),
+    el('section', {}, [
+      el('h3', { text: `❄️ ${ARENA_LABELS.winter}` }),
+      el('ul', {}, WINTER_POWERUP_KINDS.map(powerupRow)),
+    ]),
+  ];
   dialog.append(
     el('header', {}, [el('h2', { text: '⚡ Ghid de power-up-uri', attrs: { id: titleId } }), close]),
     el('div', { class: 'powerup-guide-body' }, [
