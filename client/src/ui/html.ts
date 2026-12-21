@@ -10,7 +10,9 @@ export interface Lifetime {
   onEnd(cb: () => void): void;
 }
 
-export type ButtonStyle = 'primary' | 'secondary';
+export type ButtonStyle = 'primary' | 'secondary' | 'accent' | 'play' | 'gold' | 'danger' | 'ghost';
+
+const BUTTON_STYLES: readonly ButtonStyle[] = ['primary', 'secondary', 'accent', 'play', 'gold', 'danger', 'ghost'];
 
 export function button(label: string, onClick: () => void, style: ButtonStyle = 'secondary', size = ''): HTMLButtonElement {
   return el('button', { class: `btn ${style} ${size}`.trim(), text: label, attrs: { type: 'button' }, onClick: () => onClick() });
@@ -27,10 +29,9 @@ export function title(small = false): HTMLHeadingElement {
   return h1;
 }
 
-/** Switches a button between the primary and secondary look. */
+/** Switches a button between visual styles. */
 export function setButtonStyle(btn: HTMLButtonElement, style: ButtonStyle): void {
-  btn.classList.toggle('primary', style === 'primary');
-  btn.classList.toggle('secondary', style === 'secondary');
+  for (const s of BUTTON_STYLES) btn.classList.toggle(s, s === style);
 }
 
 /** Sets text only when it changed (screens and HUD parts refresh every frame). */

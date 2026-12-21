@@ -533,11 +533,11 @@ export class GameScene extends Phaser.Scene {
   private createButtons(leftHanded: boolean): void {
     if (!TOUCH_LAYOUT) {
       // Above the podium too: leaving stays possible after the match.
-      new TextButton(this, HUD_X, GAME_H - 24, 'Ieși (Esc)', () => this.setConfirm(true), 'secondary', 16).setOrigin(0, 1).setDepth(DEPTH.leave);
+      new TextButton(this, HUD_X, GAME_H - 24, 'Ieși (Esc)', () => this.setConfirm(true), 'danger', 16).setOrigin(0, 1).setDepth(DEPTH.leave);
       return;
     }
     const x = leftHanded ? HUD_X : GAME_W - SIDE_W + 16;
-    const leave = new TextButton(this, x, 190, 'Ieși', () => this.setConfirm(true), 'secondary', 24).setOrigin(0, 0).setWidth(150, 14);
+    const leave = new TextButton(this, x, 190, 'Ieși', () => this.setConfirm(true), 'danger', 24).setOrigin(0, 0).setWidth(150, 14);
     leave.setDepth(DEPTH.leave);
     if (this.transport.pausable) {
       this.pauseButton = new TextButton(this, x, 190 + leave.height + 14, 'Pauză', () => this.togglePause(), 'secondary', 24)
@@ -563,10 +563,13 @@ export class GameScene extends Phaser.Scene {
       this.confirmPaused = true;
     }
     const stay = button('Rămân', () => this.setConfirm(false), 'primary', 'medium');
-    this.confirm = openDialog([
-      el('h2', { text: this.leaveWarning() }),
-      el('div', { class: 'btn-row' }, [button('Da, ieși', () => this.leaveMatch(), 'secondary', 'medium'), stay]),
-    ]);
+    this.confirm = openDialog(
+      [
+        el('h2', { text: this.leaveWarning() }),
+        el('div', { class: 'btn-row' }, [button('Da, ieși', () => this.leaveMatch(), 'danger', 'medium'), stay]),
+      ],
+      () => this.setConfirm(false),
+    );
     stay.focus();
   }
 

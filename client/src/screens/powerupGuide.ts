@@ -4,7 +4,7 @@ import {
   PU_WINTER_BELL, PU_WINTER_CHAINS, PU_WINTER_COOKIE,
   type ArenaMap,
 } from '@masinute/shared';
-import { POWERUP_INFO } from '../render/powerupInfo';
+import { hexColor, POWERUP_INFO } from '../render/powerupInfo';
 import { POWERUP_DRAW, POWERUP_TEX } from '../render/powerupTextures';
 import { el } from '../ui/el';
 import { button, type Lifetime } from '../ui/html';
@@ -31,40 +31,53 @@ function powerupRow(kind: number): HTMLElement {
   const icon = el('canvas', { attrs: { width: size, height: size, 'aria-hidden': 'true' } });
   const context = icon.getContext('2d');
   if (context) POWERUP_DRAW[kind]!(context);
-  return el('li', {}, [
+  const info = POWERUP_INFO[kind]!;
+  const item = el('li', {}, [
     icon,
-    el('div', {}, [el('strong', { text: POWERUP_INFO[kind]!.name }), el('p', { text: descriptions[kind]! })]),
+    el('div', {}, [el('strong', { text: info.name }), el('p', { text: descriptions[kind]! })]),
   ]);
+  item.style.setProperty('--pu-color', hexColor(info.color));
+  return item;
 }
 
 function createGuide(): HTMLDialogElement {
   const titleId = 'powerup-guide-title';
   const dialog = el('dialog', { class: 'powerup-guide', attrs: { 'aria-labelledby': titleId } });
-  const close = button('Închide', () => dialog.close(), 'secondary', 'small');
+  const close = button('✕ Închide', () => dialog.close(), 'secondary', 'small');
   close.autofocus = true;
   const sections = ARENA_MAPS.map((map) => {
     const kinds = map === 'winter' ? WINTER_POWERUP_KINDS : POWERUP_KINDS;
-    return el('section', {}, [el('h3', { text: ARENA_LABELS[map] }), el('ul', {}, kinds.map(powerupRow))]);
+    const icon = map === 'winter' ? '❄️' : '🎡';
+    return el('section', {}, [el('h3', { text: `${icon} ${ARENA_LABELS[map]}` }), el('ul', {}, kinds.map(powerupRow))]);
   });
   dialog.append(
-    el('header', {}, [el('h2', { text: 'Ghid de power-up-uri', attrs: { id: titleId } }), close]),
+    el('header', {}, [el('h2', { text: '⚡ Ghid de power-up-uri', attrs: { id: titleId } }), close]),
     el('div', { class: 'powerup-guide-body' }, [
-      el('p', { text: 'Treci peste un power-up ca să-l activezi. Poți avea un singur efect temporar pe mașină.' }),
+      el('p', { class: 'guide-intro', text: 'Treci peste un power-up ca să-l activezi instant. Poți avea un singur efect temporar activ pe mașină.' }),
       el('div', { class: 'powerup-guide-maps' }, sections),
     ]),
   );
+  // Backdrop click closes the dialog intuitively.
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog) dialog.close();
+  });
   document.body.append(dialog);
   return dialog;
 }
 
-export function powerupGuideButton(life: Lifetime): HTMLButtonElement {
+export function powerupGuideButton(life: Lifetime, label = '⚡ Ghid power-up-uri'): HTMLButtonElement {
   let guide: HTMLDialogElement | undefined;
   life.onEnd(() => guide?.remove());
-  const trigger = button('Ghid de power-up-uri', () => {
-    guide ??= createGuide();
-    guide.querySelector('.powerup-guide-body')!.scrollTop = 0;
-    guide.showModal();
-  }, 'secondary', 'small');
+  const trigger = button(
+    label,
+    () => {
+      guide ??= createGuide();
+      guide.querySelector('.powerup-guide-body')!.scrollTop = 0;
+      guide.showModal();
+    },
+    'ghost',
+    'small',
+  );
   trigger.classList.add('powerup-guide-button');
   trigger.setAttribute('aria-haspopup', 'dialog');
   return trigger;

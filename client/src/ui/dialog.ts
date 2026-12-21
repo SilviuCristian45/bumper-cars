@@ -7,10 +7,16 @@ export interface Dialog {
 }
 
 export function openDialog(content: (Node | string)[], onEscape?: () => void): Dialog {
-  const backdrop = el('div', { class: 'modal-backdrop' }, [el('div', { class: 'modal', attrs: { role: 'dialog', 'aria-modal': 'true' } }, content)]);
+  const modal = el('div', { class: 'modal', attrs: { role: 'dialog', 'aria-modal': 'true' } }, content);
+  const backdrop = el('div', { class: 'modal-backdrop' }, [modal]);
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && onEscape) onEscape();
   };
+  if (onEscape) {
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) onEscape();
+    });
+  }
   window.addEventListener('keydown', onKey);
   document.body.append(backdrop);
   return {

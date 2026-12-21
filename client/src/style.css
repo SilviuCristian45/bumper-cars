@@ -2,18 +2,37 @@
 
 :root {
   --bg: #120a24;
-  --panel: rgba(28, 16, 54, 0.94);
+  --bg-deep: #0b0618;
+  --panel: rgba(24, 13, 49, 0.9);
+  --panel-strong: rgba(28, 15, 56, 0.96);
+  --panel-soft: rgba(38, 20, 74, 0.65);
+  --surface: #251348;
+  --surface-hover: #351c63;
   --line: #5b3d8f;
+  --line-bright: #7d59be;
   --line-dim: #3a1f63;
   --yellow: #ffd166;
-  --yellow-hover: #ffe39a;
-  --red: #c8243f;
-  --text: #fff4d6;
-  --text-soft: #e6d9f5;
-  --muted: #a99cc8;
-  --faint: #6a5a88;
+  --yellow-deep: #f59f1f;
+  --yellow-hover: #ffe599;
+  --emerald: #06d6a0;
+  --emerald-deep: #05a87e;
+  --emerald-hover: #34ebb9;
+  --red: #e63956;
+  --red-deep: #a81c35;
+  --magenta: #c77dff;
+  --text: #fff5dc;
+  --text-soft: #e9ddf8;
+  --muted: #b0a2cf;
+  --faint: #6f5f90;
   --error: #ff8fa3;
   --cyan: #4cc9f0;
+  --cyan-deep: #1e96c8;
+  --cyan-hover: #7ad9f6;
+  --ink-dark: #220b1a;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-card: 0 12px 32px rgba(6, 2, 18, 0.55), inset 0 1px 0 rgba(255, 244, 214, 0.08);
   --font: 'Trebuchet MS', 'Segoe UI', Verdana, sans-serif;
   --sat: env(safe-area-inset-top, 0px);
   --sar: env(safe-area-inset-right, 0px);
@@ -89,20 +108,34 @@ button {
 }
 
 .match-callout {
-  top: calc(var(--sat) + 60px);
+  top: calc(var(--sat) + 58px);
   box-sizing: border-box;
   width: max-content;
-  padding: 7px 13px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
+  padding: 8px 16px;
+  border: 1.5px solid rgba(255, 209, 102, 0.45);
+  border-radius: 999px;
+  background: rgba(18, 9, 38, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: var(--yellow);
+  font-size: 0.95rem;
   font-weight: bold;
+  letter-spacing: 0.2px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }
 
 .match-callout.ring-warning {
-  border-color: var(--yellow);
+  border-color: #ff5c7a;
+  background: rgba(66, 12, 32, 0.92);
+  color: #ffe39a;
+  box-shadow: 0 0 22px rgba(255, 77, 109, 0.45);
+  animation: callout-pulse 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes callout-pulse {
+  from { transform: translateX(-50%) scale(1); }
+  to { transform: translateX(-50%) scale(1.04); }
 }
 
 .match-callout:empty,
@@ -112,25 +145,38 @@ button {
 
 .match-watch,
 .rematch-overlay {
-  bottom: calc(var(--sab) + 10px);
+  bottom: calc(var(--sab) + 12px);
   box-sizing: border-box;
   width: max-content;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
+  padding: 10px 16px;
+  border: 1.5px solid rgba(125, 89, 190, 0.65);
+  border-radius: 16px;
+  background: rgba(20, 11, 42, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+
+.rematch-overlay {
+  border-color: rgba(255, 209, 102, 0.55);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 24px rgba(255, 209, 102, 0.14);
 }
 
 .watch-text,
 .rematch-status,
 .rematch-elimination {
-  margin-bottom: 5px;
-  font-size: 0.9rem;
+  margin-bottom: 7px;
+  font-size: 0.92rem;
   overflow-wrap: anywhere;
+}
+
+.rematch-status {
+  color: var(--text-soft);
 }
 
 .rematch-elimination {
   color: var(--error);
+  font-weight: bold;
 }
 
 .rematch-elimination:empty {
@@ -144,33 +190,47 @@ button {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 8px;
 }
 
 .watch-buttons .btn {
-  min-width: 40px;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 38px;
+}
+
+.watch-reactions .btn {
+  font-size: 18px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.watch-reactions .btn:active:not(:disabled) {
+  transform: scale(1.18);
 }
 
 .match-reaction-feed {
-  bottom: calc(var(--sab) + 75px);
+  bottom: calc(var(--sab) + 84px);
   display: grid;
   justify-items: center;
   width: max-content;
-  gap: 4px;
-  color: var(--text-soft);
-  font-size: 0.85rem;
+  gap: 5px;
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: bold;
   pointer-events: none;
 }
 
 .match-watch:not([hidden]) + .match-reaction-feed {
-  bottom: calc(var(--sab) + 96px);
+  bottom: calc(var(--sab) + 108px);
 }
 
 .match-reaction-feed > div {
-  padding: 4px 10px;
-  border-radius: 12px;
-  background: var(--panel);
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 89, 190, 0.5);
+  background: rgba(22, 12, 46, 0.9);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 
 @media (max-height: 480px) {

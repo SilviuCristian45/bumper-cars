@@ -27,7 +27,9 @@ export function otherClientUrl(to: ClientKind, invite?: string): string {
 }
 
 export function otherClientButton(to: ClientKind, invite?: string): HTMLButtonElement {
-  return button(to === '3d' ? 'Încearcă în 3D' : 'Înapoi la 2D', () => goToOtherClient(to, invite), 'secondary', 'small');
+  const btn = button(to === '3d' ? '✨ Joacă 3D' : '🎮 Înapoi la 2D', () => goToOtherClient(to, invite), to === '3d' ? 'accent' : 'ghost', 'small');
+  btn.classList.add('client-switch-btn');
+  return btn;
 }
 
 /** The 2D menu's announcement of the 3D client, or null once it has done its job. */
@@ -36,8 +38,8 @@ export function news3dBanner(invite?: string): HTMLElement | null {
   const close = el('button', { class: 'news-close', text: '×', attrs: { type: 'button', 'aria-label': 'Închide' } });
   const banner = el('div', { class: 'news-3d' }, [
     el('span', { class: 'news-badge', text: 'NOU' }),
-    el('p', { text: 'Mașinuțele au acum și variantă 3D. Aceleași coduri: joci împreună cu prietenii din 2D.' }),
-    button('Încearcă în 3D', () => goToOtherClient('3d', invite), 'primary', 'small'),
+    el('p', { text: 'Acum și în 3D! Aceleași coduri — joci împreună cu prietenii din 2D.' }),
+    button('Încearcă în 3D', () => goToOtherClient('3d', invite), 'accent', 'small'),
     close,
   ]);
   close.addEventListener('click', () => {

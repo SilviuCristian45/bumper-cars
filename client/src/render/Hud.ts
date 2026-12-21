@@ -50,13 +50,11 @@ export class Hud {
     const infoX = TOUCH_LAYOUT ? (leftHanded ? HUD_X : GAME_W - SIDE_W + 16) : HUD_X;
     let y = 18;
     if (!TOUCH_LAYOUT) {
-      scene.add
-        .rectangle(HUD_X - 14, 10, HUD_W + 28, GAME_H - 20, 0x1c1036, 0.82)
-        .setOrigin(0)
-        .setStrokeStyle(2, 0x5b3d8f)
-        .setDepth(DEPTH.hud - 1);
-      text(HUD_X, y, 30, '#ffe066').setText('Mașinuțe de Bâlci');
-      y += 52;
+      const panel = scene.add.graphics().setDepth(DEPTH.hud - 1);
+      panel.fillStyle(0x160c30, 0.88).fillRoundedRect(HUD_X - 14, 10, HUD_W + 28, GAME_H - 20, 14);
+      panel.lineStyle(2, 0x6f4cb0, 0.85).strokeRoundedRect(HUD_X - 14, 10, HUD_W + 28, GAME_H - 20, 14);
+      text(HUD_X, y, 28, '#ffd166').setText('Mașinuțe de Bâlci');
+      y += 48;
     }
     this.round = text(infoX, y, TOUCH_LAYOUT ? 30 : 24);
     this.timer = text(infoX, y + (TOUCH_LAYOUT ? 44 : 32), TOUCH_LAYOUT ? 28 : 22, '#d0d8f0');
@@ -123,10 +121,11 @@ export class Hud {
       g.clear();
       if (!me) return;
       const ready = 1 - me.boostCooldown / BOOST_COOLDOWN_TICKS;
-      this.boostLabel.setText(ready >= 1 ? 'Boost gata! (Spațiu)' : 'Boost se încarcă...');
-      const y = this.boostY + 30;
-      g.fillStyle(0x0b0618, 0.9).fillRoundedRect(this.boostX, y, HUD_W, 16, 8);
-      g.fillStyle(ready >= 1 ? 0x4cc9f0 : 0x3a6ea5, 1).fillRoundedRect(this.boostX, y, Math.max(16, HUD_W * ready), 16, 8);
+      this.boostLabel.setText(ready >= 1 ? '⚡ Boost gata! (Spațiu)' : 'Boost se încarcă...').setColor(ready >= 1 ? '#8ee3ff' : '#b0a2cf');
+      const y = this.boostY + 28;
+      g.fillStyle(0x0b0618, 0.92).fillRoundedRect(this.boostX, y, HUD_W, 18, 9);
+      g.lineStyle(1.5, ready >= 1 ? 0x9fe7ff : 0x5b3d8f, 0.9).strokeRoundedRect(this.boostX, y, HUD_W, 18, 9);
+      g.fillStyle(ready >= 1 ? 0x4cc9f0 : 0x2674a6, 1).fillRoundedRect(this.boostX + 2, y + 2, Math.max(14, (HUD_W - 4) * ready), 14, 7);
     }
   }
 

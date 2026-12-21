@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
 import { FONT } from '../render/layout';
 
-export type ButtonVariant = 'primary' | 'secondary';
+export type ButtonVariant = 'primary' | 'secondary' | 'danger';
 
 const COLORS = {
-  primary: { bg: '#ffd166', hover: '#ffe39a', text: '#2a0f1f' },
-  secondary: { bg: '#3a1f63', hover: '#4d2a80', text: '#fff4d6' },
-  disabled: { bg: '#24153d', hover: '#24153d', text: '#6a5a88' },
+  primary: { bg: '#ffd166', hover: '#ffe599', text: '#220b1a' },
+  secondary: { bg: '#30195a', hover: '#472582', text: '#fff5dc' },
+  danger: { bg: '#741935', hover: '#9e2348', text: '#ffd8e2' },
+  disabled: { bg: '#211338', hover: '#211338', text: '#6f5f90' },
 } as const;
 
 /** Clickable label with hover and disabled states. */

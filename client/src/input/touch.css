@@ -26,9 +26,15 @@
   left: calc(var(--sal) + 14px);
   bottom: calc(var(--sab) + 14px);
   border-radius: 50%;
-  background: rgba(36, 20, 70, 0.5);
-  border: 2px solid rgba(234, 242, 255, 0.35);
+  background: radial-gradient(circle, rgba(36, 20, 70, 0.35) 0%, rgba(22, 12, 46, 0.65) 100%);
+  border: 2.5px solid rgba(255, 244, 214, 0.35);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.4);
   box-sizing: border-box;
+  transition: border-color 0.12s;
+}
+
+.touch-pad.active {
+  border-color: rgba(255, 209, 102, 0.65);
 }
 
 .touch-pad .knob {
@@ -39,25 +45,28 @@
   height: 42%;
   margin: -21% 0 0 -21%;
   border-radius: 50%;
-  background: rgba(234, 242, 255, 0.55);
-  border: 2px solid rgba(255, 255, 255, 0.7);
+  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.85), rgba(210, 224, 255, 0.55));
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
   box-sizing: border-box;
 }
 
 .touch-pad.active .knob {
-  background: rgba(255, 224, 102, 0.85);
+  background: radial-gradient(circle at 35% 35%, #fff0a8, #ffbe3b);
+  border-color: #fff6d6;
+  box-shadow: 0 0 16px rgba(255, 209, 102, 0.55);
 }
 
 /* Boost: the fill climbs while it recharges (--ready 0..1), glowing when ready. */
 .touch-boost {
-  --size: min(32vh, 130px);
+  --size: min(32vh, 132px);
   --ready: 1;
   width: var(--size);
   height: var(--size);
   right: calc(var(--sar) + 24px);
   bottom: calc(var(--sab) + 24px);
   border-radius: 50%;
-  border: 3px solid rgba(76, 201, 240, 0.6);
+  border: 3px solid rgba(76, 201, 240, 0.65);
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -65,20 +74,21 @@
   font-weight: bold;
   font-size: calc(var(--size) * 0.16);
   letter-spacing: 1px;
-  color: rgba(234, 242, 255, 0.7);
-  background: conic-gradient(rgba(76, 201, 240, 0.45) calc(var(--ready) * 360deg), rgba(36, 20, 70, 0.55) 0);
-  transition: transform 0.06s;
+  color: rgba(234, 242, 255, 0.78);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.65);
+  background: conic-gradient(rgba(76, 201, 240, 0.5) calc(var(--ready) * 360deg), rgba(24, 13, 49, 0.68) 0);
+  transition: transform 0.08s, box-shadow 0.15s;
 }
 
 .touch-boost.ready {
-  border-color: #9fe7ff;
+  border-color: #b4f0ff;
   color: #fff;
-  background: rgba(76, 201, 240, 0.55);
-  box-shadow: 0 0 18px rgba(76, 201, 240, 0.6);
+  background: radial-gradient(circle at 35% 30%, rgba(122, 217, 246, 0.8), rgba(30, 150, 200, 0.7));
+  box-shadow: 0 0 22px rgba(76, 201, 240, 0.7), inset 0 2px 6px rgba(255, 255, 255, 0.35);
 }
 
 .touch-boost.pressed {
-  transform: scale(0.92);
+  transform: scale(0.91);
 }
 
 .touch-controls.left-handed .touch-pad {

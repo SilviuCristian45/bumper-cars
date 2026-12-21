@@ -16,8 +16,8 @@ export function phaserHost(scene: Phaser.Scene): ScreenHost {
     mount: (className, children) => mountScreen(scene, className, children),
     avatarUrl: (slot) => avatarUrl(scene.game, slot),
     openSettings: () => openSettings(),
-    cornerToggles: ['reducedEffects'],
-    settingsOnDesktop: false,
+    cornerToggles: [],
+    settingsOnDesktop: true,
     otherClient: '3d',
   };
 }

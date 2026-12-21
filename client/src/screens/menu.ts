@@ -2,7 +2,6 @@ import { MAX_PLAYERS, sanitizeName } from '@masinute/shared';
 import { isTouch } from '../device';
 import type { GameTransport } from '../net/GameTransport';
 import { abandonResumableRoom, createOfflineRoom, createRoom, joinRoom, onlineEnabled, resumeRoom, RoomError } from '../net/rooms';
-import { getSetting, setSetting } from '../settings';
 import { load } from '../storage';
 import { CodeInput } from '../ui/CodeInput';
 import { openDialog } from '../ui/dialog';
@@ -11,16 +10,16 @@ import { button, setButtonStyle, title } from '../ui/html';
 import { installHint } from '../ui/installHint';
 import { news3dBanner, otherClientButton } from '../ui/otherClient';
 import type { MenuData, ScreenHost } from './host';
+import { powerupGuideButton } from './powerupGuide';
 
-const CORNER_LABELS = { music: 'Muzică', reducedEffects: 'Efecte reduse' } as const;
-
-/** Two obvious choices: create a game, or join a friend's by code. Offline play with bots is the third. */
+/** Main hub: prominent top bar (profile + leaderboard + guide + settings + 2D/3D), 2 multiplayer cards, and an instant solo play strip. */
 export class MenuScreen {
   private readonly status: HTMLElement;
   private codeProblem!: HTMLElement;
   private codeInput!: CodeInput;
   private createButton!: HTMLButtonElement;
   private readonly offlineButton: HTMLButtonElement;
+  private readonly leaderboardButton: HTMLButtonElement | null;
   private busy = false;
 
   constructor(
@@ -28,24 +27,29 @@ export class MenuScreen {
     opts: MenuData,
   ) {
     this.status = el('p', { class: 'message status', text: opts.message ?? '' });
-    this.offlineButton = button('Joacă offline cu boți', () => this.onPlayOffline(), onlineEnabled ? 'secondary' : 'primary', 'medium');
-    // The all-time leaderboard lives on the server: an offline-only build has none.
-    const leaderboardButton = onlineEnabled ? button('Clasament', () => this.openLeaderboard(), 'secondary', 'small') : null;
-    const settings = isTouch || host.settingsOnDesktop;
+    this.offlineButton = button('Joacă offline cu boți', () => this.onPlayOffline(), onlineEnabled ? 'play' : 'primary', 'medium');
+    // Prominent trophy pill in the top navigation bar (online builds only).
+    this.leaderboardButton = onlineEnabled ? button('🏆 Clasament', () => this.openLeaderboard(), 'gold', 'small') : null;
+    if (this.leaderboardButton) this.leaderboardButton.classList.add('nav-leaderboard');
+    const guideBtn = powerupGuideButton(host.life, '⚡ Ghid');
+    guideBtn.classList.remove('powerup-guide-button');
+    const settingsBtn = button('⚙ Setări', () => host.openSettings(), 'ghost', 'small');
+
     host.mount('menu', [
       title(true),
-      this.playingAs(),
+      el('div', { class: 'menu-topbar' }, [
+        this.playingAs(),
+        el('nav', { class: 'menu-nav', attrs: { 'aria-label': 'Meniu rapid' } }, [
+          this.leaderboardButton,
+          guideBtn,
+          settingsBtn,
+          otherClientButton(host.otherClient, opts.invite),
+        ]),
+      ]),
       host.otherClient === '3d' ? news3dBanner(opts.invite) : null,
       el('div', { class: 'cards' }, [this.createCreateCard(), this.createJoinCard()]),
+      this.createSoloStrip(),
       this.status,
-      // One row, so a phone held sideways sees all of it ("Setări" only on touch devices, unless the host wants it).
-      el('div', { class: 'menu-footer' }, [
-        leaderboardButton,
-        this.offlineButton,
-        settings ? button('Setări', () => host.openSettings(), 'secondary', 'small') : null,
-        otherClientButton(host.otherClient, opts.invite),
-      ]),
-      isTouch ? null : this.cornerToggles(),
       installHint(),
     ]);
 
@@ -53,25 +57,6 @@ export class MenuScreen {
     else if (opts.resume) this.resume();
     else if (opts.invite) this.joinInvite(opts.invite);
     else if (!isTouch && onlineEnabled) this.codeInput.focus();
-  }
-
-  /** Desktop: the "Muzică" and "Efecte reduse" toggles in the corner (touch devices have them under "Setări"). */
-  private cornerToggles(): HTMLElement | null {
-    if (this.host.cornerToggles.length === 0) return null;
-    const toggle = (key: 'music' | 'reducedEffects') => {
-      const label = () => `${CORNER_LABELS[key]}: ${getSetting(key) ? 'da' : 'nu'}`;
-      const node = button(
-        label(),
-        () => {
-          setSetting(key, !getSetting(key));
-          node.textContent = label();
-        },
-        'secondary',
-        'small',
-      );
-      return node;
-    };
-    return el('div', { class: 'corner-toggle' }, this.host.cornerToggles.map(toggle));
   }
 
   private resume(): void {
@@ -89,8 +74,7 @@ export class MenuScreen {
     };
     const dialog = openDialog(
       [
-        el('h2', { text: `Ieși din jocul curent${from}
-și intri în ${invite}?` }),
+        el('h2', { text: `Ieși din jocul curent${from}\nși intri în ${invite}?` }),
         el('div', { class: 'btn-row' }, [
           button(
             `Da, intru în ${invite}`,
@@ -101,28 +85,40 @@ export class MenuScreen {
             },
             'primary',
           ),
-          button('Nu, rămân', stay),
+          button('Nu, rămân', stay, 'secondary'),
         ]),
       ],
       stay,
     );
   }
 
-  /** "Joci ca {nume} · schimbă" */
+  /** Clickable player profile badge in the top bar: "👤 {nume} ✎". */
   private playingAs(): HTMLElement {
-    const change = el('button', { class: 'link', text: '· schimbă', attrs: { type: 'button' } });
-    change.addEventListener('click', () => {
-      if (!this.busy) this.host.go({ to: 'name', data: { edit: true } });
-    });
-    return el('p', { class: 'playing-as' }, [`Joci ca ${this.playerName()} `, change]);
+    const pill = el(
+      'button',
+      {
+        class: 'profile-pill',
+        attrs: { type: 'button', title: 'Schimbă porecla' },
+        onClick: () => {
+          if (!this.busy) this.host.go({ to: 'name', data: { edit: true } });
+        },
+      },
+      [
+        el('span', { class: 'profile-avatar', text: '🏎️', attrs: { 'aria-hidden': 'true' } }),
+        el('span', { class: 'profile-name', text: this.playerName() }),
+        el('span', { class: 'profile-edit', text: '✎ schimbă' }),
+      ],
+    );
+    return pill;
   }
 
   private createCreateCard(): HTMLElement {
     this.createButton = button('Creează', () => this.onCreateRoom(), onlineEnabled ? 'primary' : 'secondary', 'medium');
-    this.createButton.classList.add('card-action');
-    const card = el('div', { class: 'card clickable' }, [
+    this.createButton.classList.add('card-action', 'full-width');
+    const card = el('div', { class: 'card card-create clickable' }, [
+      el('span', { class: 'card-badge badge-gold', text: onlineEnabled ? `ONLINE · PÂNĂ LA ${MAX_PLAYERS}` : 'OFFLINE' }),
       el('h2', { text: 'Creează joc' }),
-      el('p', { text: `Invită până la ${MAX_PLAYERS - 1} prieteni` }),
+      el('p', { text: `Invită până la ${MAX_PLAYERS - 1} prieteni cu un cod sau link` }),
       this.createButton,
       onlineEnabled ? null : el('p', { class: 'soon', text: 'Doar offline în această versiune' }),
     ]);
@@ -138,12 +134,30 @@ export class MenuScreen {
       onComplete: (code) => this.join(code),
       onProblem: (message) => (this.codeProblem.textContent = message),
     });
-    return el('div', { class: 'card' }, [
+    return el('div', { class: 'card card-join' }, [
+      el('span', { class: 'card-badge badge-cyan', text: 'COD DE INVITAȚIE' }),
       el('h2', { text: 'Intră la un prieten' }),
-      el('p', { text: 'Scrie codul de 6 caractere primit' }),
+      el('p', { text: 'Scrie codul de 6 caractere sau lipește linkul' }),
       this.codeInput.element,
       this.codeProblem,
     ]);
+  }
+
+  private createSoloStrip(): HTMLElement {
+    const strip = el('div', { class: 'solo-strip clickable' }, [
+      el('div', { class: 'solo-info' }, [
+        el('div', { class: 'solo-title-row' }, [
+          el('span', { class: 'card-badge badge-emerald', text: 'INSTANT · SOLO' }),
+          el('strong', { text: 'Antrenament cu boți' }),
+        ]),
+        el('p', { text: 'Intri imediat în ring, fără să aștepți prieteni · 3 nivele de dificultate' }),
+      ]),
+      this.offlineButton,
+    ]);
+    strip.addEventListener('click', (e) => {
+      if (e.target !== this.offlineButton) this.onPlayOffline();
+    });
+    return strip;
   }
 
   private playerName(): string {
@@ -197,6 +211,7 @@ export class MenuScreen {
     this.busy = busy;
     this.createButton.disabled = busy;
     this.offlineButton.disabled = busy;
+    if (this.leaderboardButton) this.leaderboardButton.disabled = busy;
     this.codeInput.setDisabled(busy);
   }
 }

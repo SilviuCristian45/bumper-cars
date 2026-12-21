@@ -6,6 +6,15 @@ import { button, keepInViewOnFocus, onKeyFor, title } from '../ui/html';
 import type { MenuData, NameData, ScreenHost } from './host';
 
 const EMPTY_MESSAGE = 'Scrie-ți porecla ca să continui.';
+const RANDOM_NAMES = [
+  'Fulger', 'Vârtej', 'Scânteie', 'Turbo', 'Zmeu', 'Săgeată', 'Tunet', 'Rachetă',
+  'Steluță', 'Vijelie', 'Bolid', 'Cometă', 'Furtună', 'Spirex', 'Neon', 'Aventurier',
+];
+
+function randomNickname(current: string): string {
+  const pool = RANDOM_NAMES.filter((n) => n.toLowerCase() !== current.trim().toLowerCase());
+  return pool[Math.floor(Math.random() * pool.length)] ?? 'Fulger';
+}
 
 /** "Cum te cheamă?" — the first step after the intro. A saved name only needs confirming. */
 export function showName(host: ScreenHost, opts: NameData): void {
@@ -13,18 +22,23 @@ export function showName(host: ScreenHost, opts: NameData): void {
     const data: MenuData = { invite: opts.invite, message: opts.message };
     host.go({ to: 'menu', data });
   };
-  const inviteLine = () => (opts.invite ? el('p', { class: 'invite-line', text: `Intri în jocul ${opts.invite}` }) : null);
+  const inviteLine = () => (opts.invite ? el('div', { class: 'invite-pill', text: `🎟️ Intri în jocul ${opts.invite}` }) : null);
 
   const saved = load('name')?.trim();
   if (saved && !opts.edit) {
     // Returning player: "Salut, {nume}!" with Continuă / Schimbă numele.
+    const continueBtn = button('Continuă', next, 'primary', 'medium');
+    continueBtn.classList.add('full-width');
     host.mount('name-screen', [
       title(true),
-      el('h2', { text: `Salut, ${sanitizeName(saved)}!` }),
-      inviteLine(),
-      el('div', { class: 'actions' }, [
-        button('Continuă', next, 'primary', 'medium'),
-        button('Schimbă numele', () => host.go({ to: 'name', data: { ...opts, edit: true } }), 'secondary', 'small'),
+      el('div', { class: 'panel-card name-card' }, [
+        el('span', { class: 'eyebrow', text: 'BINE AI REVENIT' }),
+        el('h2', { text: `Salut, ${sanitizeName(saved)}!` }),
+        inviteLine(),
+        el('div', { class: 'actions' }, [
+          continueBtn,
+          button('Schimbă numele', () => host.go({ to: 'name', data: { ...opts, edit: true } }), 'ghost', 'small'),
+        ]),
       ]),
     ]);
     onKeyFor(host.life, 'Enter', next);
@@ -42,14 +56,26 @@ export function showName(host: ScreenHost, opts: NameData): void {
   const counter = el('div', { class: 'counter' });
   const message = el('p', { class: 'message' });
   const submitButton = button('Continuă', () => submit(), 'primary', 'medium');
+  submitButton.classList.add('full-width');
+  const randomButton = button('🎲 Nume aleatoriu', () => {
+    input.value = randomNickname(input.value);
+    refresh();
+    input.focus();
+  }, 'ghost', 'small');
 
   host.mount('name-screen', [
     title(true),
-    el('h2', { text: 'Cum te cheamă?' }),
-    el('div', { class: 'field-wrap' }, [input, counter]),
-    inviteLine(),
-    el('div', { class: 'actions' }, [submitButton]),
-    message,
+    el('div', { class: 'panel-card name-card' }, [
+      el('span', { class: 'eyebrow', text: 'INTRĂ ÎN RING' }),
+      el('h2', { text: 'Cum te cheamă?' }),
+      el('div', { class: 'field-wrap' }, [
+        input,
+        el('div', { class: 'field-meta' }, [randomButton, counter]),
+      ]),
+      inviteLine(),
+      el('div', { class: 'actions' }, [submitButton]),
+      message,
+    ]),
   ]);
 
   const valid = () => input.value.trim().length > 0;

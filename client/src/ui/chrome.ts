@@ -39,6 +39,7 @@ export function initChrome(sound?: SoundToggle): void {
   const syncMusic = () => {
     const on = getSetting('music');
     music.replaceChildren(icon(on ? ICONS.musicOn : ICONS.musicOff));
+    music.classList.toggle('off', !on);
     music.setAttribute('aria-label', on ? 'Oprește muzica' : 'Pornește muzica');
     music.title = on ? 'Oprește muzica' : 'Pornește muzica';
   };
@@ -55,8 +56,11 @@ export function initChrome(sound?: SoundToggle): void {
   if (sound) {
     const mute = el('button', { class: 'icon-btn', attrs: { type: 'button' } });
     const syncMute = () => {
-      mute.replaceChildren(icon(sound.isMuted() ? ICONS.soundOff : ICONS.soundOn));
-      mute.setAttribute('aria-label', sound.isMuted() ? 'Pornește sunetul' : 'Oprește sunetul');
+      const muted = sound.isMuted();
+      mute.replaceChildren(icon(muted ? ICONS.soundOff : ICONS.soundOn));
+      mute.classList.toggle('off', muted);
+      mute.setAttribute('aria-label', muted ? 'Pornește sunetul' : 'Oprește sunetul');
+      mute.title = muted ? 'Pornește sunetul' : 'Oprește sunetul';
     };
     mute.addEventListener('click', () => {
       sound.toggle();

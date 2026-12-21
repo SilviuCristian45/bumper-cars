@@ -88,11 +88,11 @@ export class Match {
     this.banner = new ConnectionBanner(life, (message) => this.end({ to: 'menu', data: { message } }));
     this.unsubscribe = transport.onEvents((events) => this.events.push(...events));
 
-    this.pauseButton = transport.pausable ? button('Pauză', () => this.togglePause(), 'secondary', 'small') : null;
+    this.pauseButton = transport.pausable ? button('Pauză', () => this.togglePause(), 'ghost', 'small') : null;
     const buttons = el('div', { class: `game-buttons${leftHanded ? ' left' : ''}` }, [
-      button(isTouch ? 'Cameră' : 'Cameră (C)', () => this.world.rig.toggle(), 'secondary', 'small'),
+      button(isTouch ? '🎥 Cameră' : '🎥 Cameră (C)', () => this.world.rig.toggle(), 'ghost', 'small'),
       this.pauseButton,
-      button(isTouch ? 'Ieși' : 'Ieși (Esc)', () => this.setConfirm(true), 'secondary', 'small'),
+      button(isTouch ? 'Ieși' : 'Ieși (Esc)', () => this.setConfirm(true), 'danger', 'small'),
     ]);
     for (const b of buttons.querySelectorAll('button')) b.addEventListener('click', () => b.blur());
     document.body.append(buttons);
@@ -295,10 +295,13 @@ export class Match {
       this.confirmPaused = true;
     }
     const stay = button('Rămân', () => this.setConfirm(false), 'primary', 'medium');
-    this.confirm = openDialog([
-      el('h2', { text: this.leaveWarning() }),
-      el('div', { class: 'btn-row' }, [button('Da, ieși', () => this.leave(), 'secondary', 'medium'), stay]),
-    ]);
+    this.confirm = openDialog(
+      [
+        el('h2', { text: this.leaveWarning() }),
+        el('div', { class: 'btn-row' }, [button('Da, ieși', () => this.leave(), 'danger', 'medium'), stay]),
+      ],
+      () => this.setConfirm(false),
+    );
     stay.focus();
   }
 

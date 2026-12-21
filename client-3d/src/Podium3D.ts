@@ -175,13 +175,18 @@ export class Podium3D {
 
   /** Every player: place, name, points, rounds won, knockouts. */
   private table(state: Readonly<GameState>, standings: string[]): HTMLElement {
+    const medals = ['🥇', '🥈', '🥉'];
     const head = el('tr', {}, ['Loc', 'Mașinuța', 'Puncte', 'Runde', 'Scoși'].map((text) => el('th', { text })));
     const rows = standings.map((id, i) => {
       const p = state.players[id]!;
       const mine = id === this.opts.me;
       const name = el('td', { class: 'name', text: `${p.name}${mine ? ' (tu)' : ''}${p.left ? ' · a plecat' : ''}` });
       name.style.color = mine ? '#ffe066' : hexColor(PLAYER_COLORS[p.slot % PLAYER_COLORS.length]!);
-      return el('tr', {}, [el('td', { text: String(i + 1) }), name, ...[p.points, p.wins, p.knockouts].map((v) => el('td', { class: 'num', text: String(v) }))]);
+      return el('tr', { class: mine ? 'me' : '' }, [
+        el('td', { class: 'place', text: medals[i] ?? String(i + 1) }),
+        name,
+        ...[p.points, p.wins, p.knockouts].map((v) => el('td', { class: 'num', text: String(v) })),
+      ]);
     });
     return el('table', { class: 'podium-table' }, [el('thead', {}, [head]), el('tbody', {}, rows)]);
   }
