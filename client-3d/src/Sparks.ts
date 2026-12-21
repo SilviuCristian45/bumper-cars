@@ -53,8 +53,10 @@ export class SparkBursts {
   constructor(
     private readonly max: number,
     texture: THREE.Texture,
+    color = 0xffd27a,
+    size = 7,
   ) {
-    this.glow = new GlowPoints(max, 0xffd27a, 7, texture);
+    this.glow = new GlowPoints(max, color, size, texture);
     this.xyz = new Float32Array(max * 3);
     for (let i = 0; i < max; i++) this.parts.push({ life: 0, vx: 0, vy: 0, vz: 0 });
   }

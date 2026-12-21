@@ -77,6 +77,23 @@ export function boostPuff(scene: Phaser.Scene, x: number, y: number, angle: numb
   });
 }
 
+/** Billowing toxic-green cartoon fart cloud bursting behind a car. */
+export function fartCloud(scene: Phaser.Scene, x: number, y: number, angle: number): void {
+  const deg = Phaser.Math.RadToDeg(angle + Math.PI);
+  burst(scene, x - Math.cos(angle) * 20, y - Math.sin(angle) * 20, {
+    count: 22,
+    lifespanMs: 950,
+    depth: DEPTH.fx,
+    config: {
+      angle: { min: deg - 48, max: deg + 48 },
+      speed: { min: 25, max: 115 },
+      scale: { start: 1.4, end: 3.1 },
+      alpha: { start: 0.82, end: 0 },
+      tint: [0x7bf1a8, 0x9ef01a, 0xb5e48c, 0x52b788],
+    },
+  });
+}
+
 /** Suc Zero Zahăr: a few fizzy bubbles left behind the car (called every few frames while it lasts). */
 export function sodaBubbles(scene: Phaser.Scene, x: number, y: number, angle: number): void {
   const deg = Phaser.Math.RadToDeg(angle + Math.PI);

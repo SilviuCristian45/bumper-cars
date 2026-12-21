@@ -22,6 +22,7 @@ import {
 import { playSfx } from '../audio/sfx';
 import { isTouch } from '../device';
 import type { GameTransport } from '../net/GameTransport';
+import { recordFartAction } from '../progression';
 import { el } from './el';
 import { button, dialogOpen, isTyping, setText } from './html';
 
@@ -231,14 +232,17 @@ export class MatchExperience {
         const line = info.line(e.name);
         this.announce(line, info.mood);
         this.pushFeed(line);
-        if (e.kind === 'fart') playSfx('part', 0.95);
-        else if (e.kind === 'flex') playSfx('dominare', 0.7);
+        if (e.kind === 'fart') {
+          playSfx('part', 0.95);
+          if (e.playerId === this.transport.playerId) recordFartAction();
+        } else if (e.kind === 'flex') playSfx('dominare', 0.7);
         else if (e.kind === 'laugh') playSfx('ras', 0.8);
       } else if (e.type === 'pickup') {
         const p = state.players[e.playerId];
         if (!p) continue;
         if (e.kind === PU_OIL) {
           playSfx('part', 0.75);
+          if (e.playerId === this.transport.playerId) recordFartAction();
           this.announce(`💨 ${p.name} a împuțit situația! (Ulei pe ring!)`, 'fart');
         } else if (e.kind === PU_MICI) {
           this.announce(`🌭 ${p.name} a băgat 4 mici cu muștar — e tanc!`, 'comedy');

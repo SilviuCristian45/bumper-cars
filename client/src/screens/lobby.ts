@@ -62,6 +62,15 @@ const MODE_PRESETS: readonly ModePreset[] = [
   { id: 'duel', label: '⚔️ Duel Pur', rounds: 5, powerups: false, puFreq: 3, specialRounds: false },
 ];
 
+const LOBBY_TIPS: readonly string[] = [
+  '💨 Apasă T (sau 1) în timpul meciului ca să împutești situația cu un pârț!',
+  '🎅 În modul 3D îi poți alege ca șoferi pe Moș Crăciun și Frosty!',
+  '👑 Scoate 3 rivali la rând și toată arena află că ai apucături de dominatoare!',
+  '⚡ Meciurile online cu prietenii dau +50% XP și contează în Clasamentul Top 15!',
+  '🥃 Țuica de prună inversează direcția primului rival pe care îl lovești!',
+  '🔥 Încearcă stilul „Haos Total” pentru 5 runde pline de power-up-uri!',
+];
+
 /** Room hub: top invite & utility bar, players card with inline bot controls, and compact match settings with hero Start CTA. */
 export class LobbyScreen {
   private rows: PlayerRow[] = [];
@@ -106,6 +115,7 @@ export class LobbyScreen {
         this.createHead(),
         this.createPlayers(),
         this.createSide(),
+        this.createTipTicker(),
       ]),
     ]);
     this.banner = new ConnectionBanner(life, (message) => host.go({ to: 'menu', data: { message } }));
@@ -129,6 +139,23 @@ export class LobbyScreen {
     this.leaving = true; // the handler and update() may both see it before the switch happens
     this.host.go({ to: 'game', transport: this.transport });
     return true;
+  }
+
+  /** Rotating fairground hype & discovery tip bar across the bottom of the lobby. */
+  private createTipTicker(): HTMLElement {
+    let idx = Math.floor(Math.random() * LOBBY_TIPS.length);
+    const text = el('span', { class: 'tip-text', text: LOBBY_TIPS[idx]! });
+    const nextTip = () => {
+      idx = (idx + 1) % LOBBY_TIPS.length;
+      text.textContent = LOBBY_TIPS[idx]!;
+    };
+    const timer = window.setInterval(nextTip, 6500);
+    this.host.life.onEnd(() => window.clearInterval(timer));
+    return el(
+      'button',
+      { class: 'lobby-tip', attrs: { type: 'button', title: 'Clic pentru alt sfat' }, onClick: nextTip },
+      [el('span', { class: 'tip-badge', text: 'SFAT' }), text],
+    );
   }
 
   /** Top room bar: clickable room code + invite button on left, quick utility actions (guide, settings, leave) on right. */

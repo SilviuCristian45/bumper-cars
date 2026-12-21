@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PLAYER_COLORS, PU_GHOST, TICK_RATE, sortedPlayers, type GameEvent, type GameState, type PlayerState } from '@masinute/shared';
+import { PLAYER_COLORS, PU_GHOST, PU_OIL, TICK_RATE, sortedPlayers, type GameEvent, type GameState, type PlayerState } from '@masinute/shared';
 import type { RenderView } from '@client/net/view';
 import { reducedEffects } from '@client/settings';
 import { ANTENNA_BASE, CarView } from './Car';
@@ -29,6 +29,7 @@ export class CarLayer {
   private readonly antennaSparks: GlowPoints;
   private readonly flames: GlowPoints;
   private readonly sparks: SparkBursts;
+  private readonly fartClouds: SparkBursts;
   private readonly labels = new Map<string, { name: Label; zzz: Label; powerup: THREE.Sprite }>();
   private readonly powerupTextures = new Map<number, THREE.CanvasTexture>();
   private readonly m = new THREE.Matrix4();
@@ -72,22 +73,40 @@ export class CarLayer {
     this.antennaSparks = new GlowPoints(MAX_CARS, 0xbfe8ff, 16, dot);
     this.flames = new GlowPoints(MAX_CARS * 2, 0xff9a3c, 18, dot);
     this.sparks = new SparkBursts(high ? 160 : 72, dot);
-    this.group.add(this.antennaSparks.points, this.flames.points, this.sparks.object);
+    this.fartClouds = new SparkBursts(high ? 100 : 48, dot, 0x80ed99, 20);
+    this.group.add(this.antennaSparks.points, this.flames.points, this.sparks.object, this.fartClouds.object);
 
   }
 
   onEvents(events: readonly GameEvent[], state: Readonly<GameState>): void {
+    const reduced = reducedEffects();
     for (const e of events) {
-      if (e.type !== 'bump') continue;
-      const strength = Math.min(1, e.force / HARD_HIT);
-      this.cars.get(e.a)?.bump(strength);
-      this.cars.get(e.b)?.bump(strength);
-      // Efecte reduse: fewer sparks, no camera shake.
-      const reduced = reducedEffects();
-      const extra = this.quality === 'high' && !reduced ? 18 : 8;
-      this.sparks.burst(toWorld(e.x), 14, toWorld(e.y), Math.round((reduced ? 4 : 6) + strength * extra), 60 + strength * 160);
-      const mine = e.a === this.meId || e.b === this.meId;
-      if (!reduced && strength > 0.35 && state.players[this.meId]) this.shake = Math.max(this.shake, mine ? strength : strength * 0.4);
+      if (e.type === 'bump') {
+        const strength = Math.min(1, e.force / HARD_HIT);
+        this.cars.get(e.a)?.bump(strength);
+        this.cars.get(e.b)?.bump(strength);
+        const extra = this.quality === 'high' && !reduced ? 18 : 8;
+        this.sparks.burst(toWorld(e.x), 14, toWorld(e.y), Math.round((reduced ? 4 : 6) + strength * extra), 60 + strength * 160);
+        const mine = e.a === this.meId || e.b === this.meId;
+        if (!reduced && strength > 0.35 && state.players[this.meId]) this.shake = Math.max(this.shake, mine ? strength : strength * 0.4);
+      } else if (e.type === 'taunt') {
+        const car = this.cars.get(e.playerId);
+        if (!car) continue;
+        car.bump(e.kind === 'flex' ? 0.65 : 0.45);
+        const pos = car.root.position;
+        if (e.kind === 'fart') {
+          this.fartClouds.burst(pos.x, 12, pos.z, reduced ? 8 : 22, 95);
+        } else {
+          this.sparks.burst(pos.x, 22, pos.z, reduced ? 6 : 14, 110);
+        }
+      } else if (e.type === 'pickup' && e.kind === PU_OIL) {
+        const car = this.cars.get(e.playerId);
+        if (car) this.fartClouds.burst(car.root.position.x, 12, car.root.position.z, reduced ? 8 : 20, 90);
+      } else if (e.type === 'out') {
+        const car = this.cars.get(e.playerId);
+        if (car) this.sparks.burst(car.root.position.x, 14, car.root.position.z, reduced ? 8 : 24, 150);
+        if (!reduced && e.byId === this.meId) this.shake = Math.max(this.shake, 0.72);
+      }
     }
   }
 
@@ -143,6 +162,7 @@ export class CarLayer {
     this.antennaSparks.commit();
     this.flames.commit();
     this.sparks.update(dt);
+    this.fartClouds.update(dt);
   }
 
   /** Antenna pole from its mount up to the ceiling (leaning with the car), its spark, shadow and boost flames. */

@@ -7,6 +7,7 @@ import {
   PLAYER_COLORS,
   PU_GHOST,
   PU_HORN,
+  PU_OIL,
   PU_PROTEIN,
   PU_SODA,
   TICK_RATE,
@@ -33,7 +34,7 @@ import { Arena } from '../render/Arena';
 import { WinterArena } from '../render/WinterArena';
 import { CarView } from '../render/CarView';
 import { playSfx, type SfxName } from '../audio/sfx';
-import { bumpSparks, boostPuff, outBurst, powerupSparkle, shockwave } from '../render/fx';
+import { bumpSparks, boostPuff, fartCloud, outBurst, powerupSparkle, shockwave } from '../render/fx';
 import { Hud } from '../render/Hud';
 import { PowerupLayer } from '../render/PowerupLayer';
 import { hexColor, POWERUP_INFO } from '../render/powerupInfo';
@@ -309,6 +310,16 @@ export class GameScene extends Phaser.Scene {
         } else if (e.kind === PU_GHOST) {
           this.shout(e.playerId, 'BU!', '#d8e2ff');
         }
+      } else if (e.type === 'taunt') {
+        const pos = this.screenPos(e.playerId);
+        if (e.kind === 'fart') {
+          if (pos) fartCloud(this, pos.x, pos.y, pos.angle);
+          this.shout(e.playerId, '💨 PRRRRT!', '#7bf1a8');
+        } else if (e.kind === 'flex') {
+          this.shout(e.playerId, '👑 DOMIN!', '#ffd166');
+        } else if (e.kind === 'laugh') {
+          this.shout(e.playerId, '😂 HAHA!', '#8ee3ff');
+        }
       } else if (e.type === 'roundStart') {
         for (const car of this.cars.values()) car.reset();
       } else if (e.type === 'roundEnd') {
@@ -326,7 +337,10 @@ export class GameScene extends Phaser.Scene {
     const mine = playerId === this.transport.playerId;
     this.shout(playerId, info.shout, hexColor(info.color));
     const pos = this.screenPos(playerId);
-    if (pos) powerupSparkle(this, pos.x, pos.y, info.color);
+    if (pos) {
+      powerupSparkle(this, pos.x, pos.y, info.color);
+      if (kind === PU_OIL) fartCloud(this, pos.x, pos.y, pos.angle);
+    }
     playSfx(PICKUP_SFX[kind] ?? 'ridicare', mine ? 1 : 0.5);
     if (mine) vibrate(30);
   }
@@ -353,6 +367,10 @@ export class GameScene extends Phaser.Scene {
     this.cars.get(playerId)?.playOut();
     outBurst(this, x, y, PLAYER_COLORS[p.slot]!);
     if (playerId === this.transport.playerId) vibrate(120);
+    else if (byId === this.transport.playerId) {
+      if (!reducedEffects()) this.cameras.main.shake(160, 0.008);
+      vibrate(55);
+    }
     const by = byId ? state.players[byId] : undefined;
     if (p.left) return;
     this.floatText(x, y - 30, by ? `+1 ${by.name}` : '-1', by ? hex(PLAYER_COLORS[by.slot]!) : '#ff8fa3');

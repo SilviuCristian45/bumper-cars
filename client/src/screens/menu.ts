@@ -2,8 +2,9 @@ import { MAX_PLAYERS, sanitizeName } from '@masinute/shared';
 import { isTouch } from '../device';
 import type { GameTransport } from '../net/GameTransport';
 import { abandonResumableRoom, createOfflineRoom, createRoom, joinRoom, onlineEnabled, resumeRoom, RoomError } from '../net/rooms';
-import { loadCareer, missionDef, rankForXp } from '../progression';
+import { ACHIEVEMENTS, DAILY_BONUS_XP, hasDailyBonusAvailable, loadCareer, missionDef, rankForXp } from '../progression';
 import { load } from '../storage';
+import { openCareerDialog } from '../ui/careerDialog';
 import { CodeInput } from '../ui/CodeInput';
 import { openDialog } from '../ui/dialog';
 import { el } from '../ui/el';
@@ -142,10 +143,27 @@ export class MenuScreen {
       ]);
     });
 
+    const dailyBadge = hasDailyBonusAvailable(career)
+      ? el('span', { class: 'daily-pill pulse', text: `🎁 Bonus azi +${DAILY_BONUS_XP} XP` })
+      : null;
+    const achBtn = button(
+      `🏅 Realizări ${career.achievements.length}/${ACHIEVEMENTS.length}`,
+      () => openCareerDialog(this.playerName()),
+      'gold',
+      'small',
+    );
+    achBtn.classList.add('career-open-btn');
+
     return el('div', { class: 'career-strip panel-card' }, [
       el('div', { class: 'career-head' }, [
-        el('span', { class: 'career-rank-title', text: rankText }),
-        el('span', { class: 'career-bonus', text: onlineEnabled ? '⚡ +50% XP online' : '🎯 Misiuni active' }),
+        el('div', { class: 'career-head-left' }, [
+          el('span', { class: 'career-rank-title', text: rankText }),
+          dailyBadge,
+        ]),
+        el('div', { class: 'career-head-right' }, [
+          onlineEnabled ? el('span', { class: 'career-bonus', text: '⚡ +50% XP online' }) : null,
+          achBtn,
+        ]),
       ]),
       el('div', { class: 'xp-bar compact' }, [barFill]),
       el('div', { class: 'mission-list' }, chips),

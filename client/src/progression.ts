@@ -4,9 +4,12 @@ import { load, save } from './storage';
 import { el } from './ui/el';
 
 // Psychological retention loop (Phaser-free, shared by 2D and 3D):
-// Career XP, funny Romanian fairground ranks, win streak, and 3 rotating bite-sized mini-missions.
+// Career XP, 10 funny Romanian ranks, win streak, daily first-match bonus,
+// 3 rotating mini-missions, and 10 unlockable achievements.
 
 const STORAGE_KEY = 'career';
+export const DAILY_BONUS_XP = 80;
+export const ACHIEVEMENT_BONUS_XP = 75;
 
 export interface RankDef {
   readonly level: number;
@@ -49,7 +52,40 @@ export const MISSIONS: readonly MissionDef[] = [
   { id: 'ko6', icon: '🔥', label: 'Scoate 6 rivali din ring', target: 6, rewardXp: 110 },
 ];
 
+export type AchievementId =
+  | 'firstKo'
+  | 'doubleKo'
+  | 'dominator'
+  | 'fartMaster'
+  | 'untouchable'
+  | 'collector'
+  | 'tripleWin'
+  | 'partySoul'
+  | 'bumperKing'
+  | 'veteran';
+
+export interface AchievementDef {
+  readonly id: AchievementId;
+  readonly icon: string;
+  readonly title: string;
+  readonly description: string;
+}
+
+export const ACHIEVEMENTS: readonly AchievementDef[] = [
+  { id: 'firstKo', icon: '🎯', title: 'Primul Sânge', description: 'Scoate primul tău rival din ring.' },
+  { id: 'doubleKo', icon: '🔥', title: 'Pe Val', description: 'Fă un Dublu KO (2 scoși la rând).' },
+  { id: 'dominator', icon: '👑', title: 'Apucături de Dominatoare', description: 'Scoate 3 rivali la rând într-un meci.' },
+  { id: 'fartMaster', icon: '💨', title: 'Maestrul Pârțului', description: 'Împuțește situația de 5 ori (taunt sau ulei).' },
+  { id: 'untouchable', icon: '🛡️', title: 'Imbatabil', description: 'Câștigă un meci fără nicio auto-ieșire.' },
+  { id: 'collector', icon: '⚡', title: 'Vânător de Bonusuri', description: 'Adună 15 power-up-uri în total.' },
+  { id: 'tripleWin', icon: '🏆', title: 'Triplă Victorie', description: 'Ajunge la o serie de 3 victorii consecutive.' },
+  { id: 'partySoul', icon: '🌐', title: 'Sufletul Petrecerii', description: 'Joacă 3 meciuri online cu prietenii.' },
+  { id: 'bumperKing', icon: '🦍', title: 'Regele Ciocnirilor', description: 'Dă 100 de tamponări în total.' },
+  { id: 'veteran', icon: '💎', title: 'Veteran de Bâlci', description: 'Ajunge la Nivelul 5 în carieră.' },
+];
+
 const MISSION_MAP = new Map<MissionId, MissionDef>(MISSIONS.map((m) => [m.id, m]));
+const ACHIEVEMENT_SET = new Set<string>(ACHIEVEMENTS.map((a) => a.id));
 
 export interface ActiveMission {
   id: MissionId;
@@ -59,10 +95,16 @@ export interface ActiveMission {
 export interface CareerProfile {
   xp: number;
   matches: number;
+  onlineMatches: number;
   matchWins: number;
   winStreak: number;
   bestStreak: number;
   totalKnockouts: number;
+  totalPickups: number;
+  totalBumps: number;
+  totalFarts: number;
+  lastDailyDate: string;
+  achievements: AchievementId[];
   missions: ActiveMission[];
   nextMissionCursor: number;
 }
@@ -70,14 +112,27 @@ export interface CareerProfile {
 export interface MatchReward {
   xpEarned: number;
   onlineBonus: boolean;
+  dailyBonus: boolean;
   oldRank: RankDef;
   newRank: RankDef;
   leveledUp: boolean;
   completedMissions: MissionDef[];
+  unlockedAchievements: AchievementDef[];
   winStreak: number;
   wonMatch: boolean;
   place: number;
   profile: CareerProfile;
+}
+
+export function todayKey(now = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function hasDailyBonusAvailable(profile: Readonly<CareerProfile>, now = new Date()): boolean {
+  return profile.lastDailyDate !== todayKey(now);
 }
 
 export function rankForXp(xp: number): { current: RankDef; next: RankDef | null; pct: number; into: number; needed: number } {
@@ -96,10 +151,16 @@ function defaultProfile(): CareerProfile {
   return {
     xp: 0,
     matches: 0,
+    onlineMatches: 0,
     matchWins: 0,
     winStreak: 0,
     bestStreak: 0,
     totalKnockouts: 0,
+    totalPickups: 0,
+    totalBumps: 0,
+    totalFarts: 0,
+    lastDailyDate: '',
+    achievements: [],
     missions: [
       { id: 'ko3', progress: 0 },
       { id: 'pu4', progress: 0 },
@@ -108,6 +169,8 @@ function defaultProfile(): CareerProfile {
     nextMissionCursor: 3,
   };
 }
+
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
 
 export function loadCareer(): CareerProfile {
   const raw = load(STORAGE_KEY);
@@ -120,15 +183,24 @@ export function loadCareer(): CareerProfile {
           .filter((m): m is ActiveMission => !!m && MISSION_MAP.has(m.id as MissionId) && typeof m.progress === 'number')
           .slice(0, 3)
       : [];
+    const validAchievements = Array.isArray(parsed.achievements)
+      ? [...new Set(parsed.achievements.filter((id): id is AchievementId => typeof id === 'string' && ACHIEVEMENT_SET.has(id)))]
+      : [];
     const profile: CareerProfile = {
-      xp: typeof parsed.xp === 'number' && parsed.xp >= 0 ? Math.floor(parsed.xp) : 0,
-      matches: typeof parsed.matches === 'number' ? Math.max(0, Math.floor(parsed.matches)) : 0,
-      matchWins: typeof parsed.matchWins === 'number' ? Math.max(0, Math.floor(parsed.matchWins)) : 0,
-      winStreak: typeof parsed.winStreak === 'number' ? Math.max(0, Math.floor(parsed.winStreak)) : 0,
-      bestStreak: typeof parsed.bestStreak === 'number' ? Math.max(0, Math.floor(parsed.bestStreak)) : 0,
-      totalKnockouts: typeof parsed.totalKnockouts === 'number' ? Math.max(0, Math.floor(parsed.totalKnockouts)) : 0,
+      xp: num(parsed.xp),
+      matches: num(parsed.matches),
+      onlineMatches: num(parsed.onlineMatches),
+      matchWins: num(parsed.matchWins),
+      winStreak: num(parsed.winStreak),
+      bestStreak: num(parsed.bestStreak),
+      totalKnockouts: num(parsed.totalKnockouts),
+      totalPickups: num(parsed.totalPickups),
+      totalBumps: num(parsed.totalBumps),
+      totalFarts: num(parsed.totalFarts),
+      lastDailyDate: typeof parsed.lastDailyDate === 'string' ? parsed.lastDailyDate : '',
+      achievements: validAchievements,
       missions: validMissions.length > 0 ? validMissions : base.missions,
-      nextMissionCursor: typeof parsed.nextMissionCursor === 'number' ? Math.max(0, Math.floor(parsed.nextMissionCursor)) : base.nextMissionCursor,
+      nextMissionCursor: typeof parsed.nextMissionCursor === 'number' ? num(parsed.nextMissionCursor) : base.nextMissionCursor,
     };
     fillMissions(profile);
     return profile;
@@ -158,7 +230,14 @@ export function missionDef(id: MissionId): MissionDef {
   return MISSION_MAP.get(id) ?? MISSIONS[0]!;
 }
 
-/** Updates career XP, win streak, and mini-missions once a real match finishes. */
+/** Increments the player's lifetime fart counter (taunt / oil puddle) for the Maestrul Pârțului achievement. */
+export function recordFartAction(): void {
+  const profile = loadCareer();
+  profile.totalFarts += 1;
+  saveCareer(profile);
+}
+
+/** Updates career XP, daily bonus, win streak, missions, and achievements once a real match finishes. */
 export function recordMatchResult(
   state: Readonly<GameState>,
   meId: string,
@@ -175,7 +254,10 @@ export function recordMatchResult(
   const wonMatch = place === 1 && standings.length >= 2;
 
   profile.matches += 1;
+  if (online) profile.onlineMatches += 1;
   profile.totalKnockouts += me.knockouts;
+  profile.totalPickups += me.pickups;
+  profile.totalBumps += me.bumps;
   if (wonMatch) {
     profile.matchWins += 1;
     profile.winStreak += 1;
@@ -190,6 +272,14 @@ export function recordMatchResult(
   else if (place === 2) baseXp += 20;
   else if (place === 3) baseXp += 10;
   if (online) baseXp = Math.round(baseXp * 1.5);
+
+  // Daily first-match bonus.
+  const today = todayKey();
+  const dailyBonus = profile.lastDailyDate !== today;
+  if (dailyBonus) {
+    profile.lastDailyDate = today;
+    baseXp += DAILY_BONUS_XP;
+  }
 
   // Advance active mini-missions.
   const completedMissions: MissionDef[] = [];
@@ -219,23 +309,55 @@ export function recordMatchResult(
   profile.missions = remaining;
   fillMissions(profile);
 
-  const xpEarned = baseXp + missionXp;
-  profile.xp += xpEarned;
+  // Evaluate newly unlocked achievements.
+  const owned = new Set<AchievementId>(profile.achievements);
+  const unlockedAchievements: AchievementDef[] = [];
+  const check = (id: AchievementId, condition: boolean) => {
+    if (!condition || owned.has(id)) return;
+    owned.add(id);
+    profile.achievements.push(id);
+    const def = ACHIEVEMENTS.find((a) => a.id === id);
+    if (def) unlockedAchievements.push(def);
+  };
+
+  check('firstKo', profile.totalKnockouts >= 1);
+  check('doubleKo', bestKoStreak >= 2);
+  check('dominator', bestKoStreak >= 3);
+  check('fartMaster', profile.totalFarts >= 5);
+  check('untouchable', wonMatch && me.selfOuts === 0);
+  check('collector', profile.totalPickups >= 15);
+  check('tripleWin', profile.bestStreak >= 3);
+  check('partySoul', profile.onlineMatches >= 3);
+  check('bumperKing', profile.totalBumps >= 100);
+
+  let achXp = unlockedAchievements.length * ACHIEVEMENT_BONUS_XP;
+  profile.xp += baseXp + missionXp + achXp;
+
+  // Re-check level 5 achievement after XP is granted.
+  if (rankForXp(profile.xp).current.level >= 5 && !owned.has('veteran')) {
+    check('veteran', true);
+    achXp += ACHIEVEMENT_BONUS_XP;
+    profile.xp += ACHIEVEMENT_BONUS_XP;
+  }
+
+  const xpEarned = baseXp + missionXp + achXp;
   saveCareer(profile);
 
   const newRank = rankForXp(profile.xp).current;
   const leveledUp = newRank.level > oldRank.level;
-  if ((leveledUp || completedMissions.length > 0) && typeof window !== 'undefined') {
+  if ((leveledUp || completedMissions.length > 0 || unlockedAchievements.length > 0) && typeof window !== 'undefined') {
     window.setTimeout(() => playSfx('levelup', 0.9), 900);
   }
 
   return {
     xpEarned,
     onlineBonus: online,
+    dailyBonus,
     oldRank,
     newRank,
     leveledUp,
     completedMissions,
+    unlockedAchievements,
     winStreak: profile.winStreak,
     wonMatch,
     place,
@@ -249,6 +371,9 @@ export function createRewardCard(reward: MatchReward): HTMLElement {
   const xpLabel = reward.onlineBonus ? `+${reward.xpEarned} XP (×1.5 ONLINE)` : `+${reward.xpEarned} XP`;
 
   const badges: HTMLElement[] = [el('span', { class: 'xp-gain-pill', text: xpLabel })];
+  if (reward.dailyBonus) {
+    badges.push(el('span', { class: 'daily-pill', text: `🎁 Bonusul zilei +${DAILY_BONUS_XP}` }));
+  }
   if (reward.winStreak >= 2) {
     badges.push(el('span', { class: 'streak-pill', text: `🔥 Serie: ${reward.winStreak} victorii!` }));
   }
@@ -256,6 +381,17 @@ export function createRewardCard(reward: MatchReward): HTMLElement {
   const levelBanner = reward.leveledUp
     ? el('div', { class: 'levelup-banner', text: `⬆️ RANG NOU: ${reward.newRank.icon} ${reward.newRank.title}!` })
     : null;
+
+  const achievementsDone =
+    reward.unlockedAchievements.length > 0
+      ? el(
+          'div',
+          { class: 'reward-missions-done' },
+          reward.unlockedAchievements.map((a) =>
+            el('div', { class: 'achievement-done-pill', text: `🏅 Realizare nouă: ${a.icon} ${a.title} (+${ACHIEVEMENT_BONUS_XP} XP)` }),
+          ),
+        )
+      : null;
 
   const missionsDone =
     reward.completedMissions.length > 0
@@ -288,6 +424,7 @@ export function createRewardCard(reward: MatchReward): HTMLElement {
     el('div', { class: 'reward-top' }, badges),
     el('div', { class: 'xp-label', text: progressText }),
     el('div', { class: 'xp-bar' }, [barFill]),
+    achievementsDone,
     missionsDone,
     nextMissionLine,
   ]);
