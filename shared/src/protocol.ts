@@ -62,6 +62,8 @@ export const ERR_IN_PROGRESS = 4003;
 export const ERR_RATE_LIMITED = 4004; // too many requests from one address (HTTP 429)
 export const ERR_TOO_MANY_ROOMS = 4005; // too many rooms open from one address
 export const ERR_FORBIDDEN_ORIGIN = 4006; // a page on another site (HTTP 403)
+export const ERR_NAME_LOCKED = 4007; // nickname is registered with a password
+export const ERR_BANNED = 4008; // account or nickname is banned by an admin
 
 /** WebSocket close code of a lobby closed because nobody started it in time. */
 export const CLOSE_LOBBY_IDLE = 4100;
@@ -117,4 +119,33 @@ export interface LeaderboardEntry {
 export interface LeaderboardResponse {
   available: boolean;
   entries: LeaderboardEntry[];
+}
+
+export type UserRole = 'user' | 'admin';
+
+/** Logged-in user info returned to the browser (never includes password hashes). */
+export interface PublicUser {
+  id: number;
+  name: string;
+  role: UserRole;
+  createdAt: string;
+  lastLoginAt: string;
+}
+
+/** Row shown in the admin panel's users table. */
+export interface AdminUserRow extends PublicUser {
+  banned: boolean;
+  matches: number;
+  bestPoints: number | null;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: PublicUser;
+}
+
+export interface NameCheckResponse {
+  available: boolean;
+  locked: boolean;
+  banned: boolean;
 }

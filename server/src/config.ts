@@ -34,6 +34,12 @@ export const LOBBY_IDLE_MINUTES = envInt('LOBBY_IDLE_MINUTES', 20);
 /** Saved leaderboard matches per address per UTC day; players beyond it are left out of the save. */
 export const LEADERBOARD_MATCHES_PER_IP_PER_DAY = envInt('LEADERBOARD_MATCHES_PER_IP_PER_DAY', 30);
 
+/** Nicknames that automatically receive the 'admin' role when registering (comma-separated). */
+export const ADMIN_NAMES: readonly string[] = (process.env.ADMIN_NAMES ?? 'shilviu')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
 /** Request rates per address: a burst, then a steady refill. */
 export const RATES = {
   /** POST /matchmake/* (create, join by code, reconnect). */
@@ -46,6 +52,10 @@ export const RATES = {
   roomStatus: { burst: 20, perMinute: 20 },
   /** GET /leaderboard. */
   leaderboard: { burst: 30, perMinute: 30 },
+  /** /auth/* (register, login, check, password): guards against brute-force attempts. */
+  auth: { burst: 20, perMinute: 20 },
+  /** /admin/* (admin panel queries and actions). */
+  admin: { burst: 60, perMinute: 60 },
   /** Codes of rooms that do not exist (join, reconnect, /rooms/:code): makes guessing codes hopeless. */
   unknownCode: { burst: 20, perMinute: 4 },
   /** CSP violation reports written to the log, for the whole server. */

@@ -159,6 +159,12 @@
   color: #5ef2ca;
 }
 
+.badge-red {
+  background: rgba(230, 57, 86, 0.2);
+  border: 1px solid rgba(255, 92, 122, 0.55);
+  color: #ffb3c1;
+}
+
 .invite-pill {
   display: inline-flex;
   align-items: center;
@@ -580,6 +586,131 @@
 .profile-pill:hover {
   border-color: var(--yellow);
   background: rgba(54, 28, 102, 0.95);
+}
+
+.profile-pill.locked {
+  border-color: rgba(6, 214, 160, 0.55);
+}
+
+/* Locked nickname password prompt on the Name screen */
+.lock-prompt {
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: rgba(18, 9, 38, 0.72);
+  border: 1.5px solid rgba(255, 209, 102, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lock-prompt-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: bold;
+  color: var(--yellow);
+}
+
+.lock-prompt .field {
+  width: 100%;
+}
+
+/* Account modal (register / login / password change) */
+.account-tabs {
+  justify-content: center;
+  width: 100%;
+}
+
+.account-desc {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.account-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.account-form .field {
+  width: 100%;
+  font-size: 17px;
+}
+
+/* Admin Users Panel modal */
+.admin-dialog {
+  width: min(980px, calc(100% - var(--sal) - var(--sar) - 24px));
+}
+
+.admin-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admin-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-search {
+  width: min(260px, 100%);
+  padding: 6px 12px;
+  font-size: 15px;
+  text-align: left;
+}
+
+.admin-status {
+  margin: 0;
+  min-height: 1.2em;
+  text-align: left;
+}
+
+.admin-table td,
+.admin-table th {
+  text-align: left;
+  padding: 8px 10px;
+}
+
+.admin-table tr.is-banned td {
+  opacity: 0.72;
+  background: rgba(164, 30, 66, 0.14);
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.admin-actions .btn {
+  min-height: 30px;
+  padding: 3px 9px;
+  font-size: 12.5px;
+}
+
+dialog.sub-dialog {
+  color: var(--text);
+  margin: auto;
+}
+
+dialog.sub-dialog::backdrop {
+  background: rgba(10, 4, 24, 0.78);
+  backdrop-filter: blur(4px);
 }
 
 .profile-avatar {

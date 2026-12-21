@@ -10,6 +10,7 @@ import {
   type LeaderboardEntry,
   type NewRecord,
 } from '@masinute/shared';
+import { AccountStore } from './accounts';
 
 // All-time leaderboard in SQLite (node:sqlite, built into Node 22: nothing native to bundle).
 // Every finished online match is kept (matches + results); the leaderboard is a query over them:
@@ -48,6 +49,24 @@ export const MIGRATIONS: readonly string[] = [
   `UPDATE results SET
      name = replace(replace(replace(replace(name, 'ş', 'ș'), 'Ş', 'Ș'), 'ţ', 'ț'), 'Ţ', 'Ț'),
      name_key = replace(replace(name_key, 'ş', 'ș'), 'ţ', 'ț');`,
+  // Locked nickname accounts (scrypt password hashes) and hashed bearer sessions.
+  `CREATE TABLE users (
+     id INTEGER PRIMARY KEY,
+     name TEXT NOT NULL,
+     name_key TEXT NOT NULL UNIQUE,
+     password_hash TEXT NOT NULL,
+     role TEXT NOT NULL DEFAULT 'user',
+     banned INTEGER NOT NULL DEFAULT 0,
+     created_at TEXT NOT NULL,
+     last_login_at TEXT NOT NULL
+   );
+   CREATE TABLE sessions (
+     token_hash TEXT PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     created_at TEXT NOT NULL,
+     expires_at TEXT NOT NULL
+   );
+   CREATE INDEX sessions_user_id ON sessions(user_id);`,
 ];
 
 export interface PlayerResult {
@@ -146,9 +165,11 @@ const BEST = `
 
 export class Leaderboard {
   private cache: { expires: number; rows: LeaderboardEntry[] } | null = null;
+  readonly accounts: AccountStore;
 
   constructor(private readonly db: DatabaseSync) {
     migrate(db);
+    this.accounts = new AccountStore(db);
   }
 
   /**

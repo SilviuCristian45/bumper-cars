@@ -1,8 +1,10 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
   DEFAULT_ROUNDS,
+  ERR_BANNED,
   ERR_FORBIDDEN_ORIGIN,
   ERR_IN_PROGRESS,
+  ERR_NAME_LOCKED,
   ERR_RATE_LIMITED,
   ERR_ROOM_FULL,
   ERR_SERVER_FULL,
@@ -13,6 +15,7 @@ import {
   type RoomStatus,
 } from '@masinute/shared';
 import { netSim } from '../urlOptions';
+import { authTokenForRoom } from './auth';
 import { ColyseusTransport } from './ColyseusTransport';
 import type { GameTransport } from './GameTransport';
 import { LocalTransport } from './LocalTransport';
@@ -60,7 +63,8 @@ export function createOfflineRoom(name: string): Promise<GameTransport> {
 export async function createRoom(name: string): Promise<GameTransport> {
   if (!onlineEnabled) throw new RoomError('Jocul online nu e disponibil în această versiune.', true);
   try {
-    return await connected(getClient().create(ROOM_NAME, { name }));
+    const authToken = authTokenForRoom(name);
+    return await connected(getClient().create(ROOM_NAME, authToken ? { name, authToken } : { name }));
   } catch (err) {
     throw await explain(err);
   }
@@ -70,7 +74,8 @@ export async function joinRoom(code: string, name: string): Promise<GameTranspor
   if (!onlineEnabled) throw new RoomError('Jocul online nu e disponibil în această versiune.', true);
   try {
     // A match in progress or a full room: in as a spectator, with a car from the next match on.
-    return await connected(getClient().joinById(code, { name, spectate: true }));
+    const authToken = authTokenForRoom(name);
+    return await connected(getClient().joinById(code, authToken ? { name, spectate: true, authToken } : { name, spectate: true }));
   } catch (err) {
     throw await explain(err, code);
   }
@@ -164,6 +169,10 @@ async function explain(err: unknown, code?: string): Promise<RoomError> {
     return new RoomError('Sunt deja prea multe jocuri deschise de pe rețeaua ta. Intră în unul dintre ele sau mai încearcă peste câteva minute.');
   }
   if (errorCode === ERR_FORBIDDEN_ORIGIN) return new RoomError('Jocul online merge doar de pe pagina jocului.', true);
+  if (errorCode === ERR_NAME_LOCKED) {
+    return new RoomError('Această poreclă este protejată cu parolă. Apasă pe numele tău de sus ca să te autentifici sau alege altă poreclă.');
+  }
+  if (errorCode === ERR_BANNED) return new RoomError('Această poreclă sau acest cont este blocat de un administrator.');
   if (code && /not found|disposed|locked/.test(message)) {
     // Colyseus reports a full room and a running match the same way ("locked"); ask the server which.
     const status = await fetchStatus(code);

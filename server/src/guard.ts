@@ -114,6 +114,10 @@ export function installGuard(server: Server, options: GuardOptions = DEFAULT_GUA
         if (unknownCode(key, safeDecode(path.slice('/rooms/'.length)).trim().toUpperCase())) return;
       } else if (method === 'GET' && path === '/leaderboard') {
         if (refused(limiters.leaderboard)) return;
+      } else if (path.startsWith('/auth/')) {
+        if (refused(limiters.auth)) return;
+      } else if (path.startsWith('/admin/')) {
+        if (refused(limiters.admin)) return;
       }
 
       /** Spends a token on a code no room has; true (and a 429) once guessing has used them all, whatever the code. */

@@ -9,7 +9,9 @@ import {
   CLOSE_LOBBY_IDLE,
   COUNTDOWN_TICKS,
   createGameState,
+  ERR_BANNED,
   ERR_IN_PROGRESS,
+  ERR_NAME_LOCKED,
   ERR_ROOM_FULL,
   ERR_SERVER_FULL,
   ERR_TOO_MANY_ROOMS,
@@ -61,6 +63,8 @@ import { RoomState } from './schema';
 
 interface JoinOptions {
   name?: unknown;
+  /** Bearer token from POST /auth/login or /auth/register when playing with a locked nickname. */
+  authToken?: unknown;
   /** The client can watch: a running match (or a full room) makes it a spectator instead of refusing it. */
   spectate?: unknown;
   /** Set by onAuth from the guard's IP_HEADER (never what the client sent): the limit key, '' outside Caddy. */
@@ -122,7 +126,22 @@ export class MasinuteRoom extends Room<{ state: RoomState }> {
    */
   static async onAuth(_token: string, options: unknown, context: AuthContext): Promise<boolean> {
     if (typeof options !== 'object' || options === null || Array.isArray(options)) return false;
-    (options as JoinOptions)[CLIENT_IP] = context.headers.get(IP_HEADER) ?? '';
+    const opts = options as JoinOptions;
+    opts[CLIENT_IP] = context.headers.get(IP_HEADER) ?? '';
+
+    const accounts = currentLeaderboard()?.accounts;
+    if (accounts) {
+      const token = typeof opts.authToken === 'string' ? opts.authToken : null;
+      const session = accounts.verifyToken(token);
+      if (session?.banned) throw new ServerError(ERR_BANNED, 'Contul tău este blocat.');
+      const rawName = typeof opts.name === 'string' ? opts.name : '';
+      const check = accounts.checkName(rawName);
+      if (check.banned) throw new ServerError(ERR_BANNED, 'Această poreclă este blocată.');
+      if (check.locked && session?.id !== check.ownerId) {
+        throw new ServerError(ERR_NAME_LOCKED, 'Porecla este protejată cu parolă. Autentifică-te sau alege altă poreclă.');
+      }
+      if (check.locked && check.canonicalName) opts.name = check.canonicalName;
+    }
     return true;
   }
 

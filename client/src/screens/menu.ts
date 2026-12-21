@@ -1,9 +1,12 @@
 import { MAX_PLAYERS, sanitizeName } from '@masinute/shared';
 import { isTouch } from '../device';
+import { currentAuth, isLoggedInAs, syncAuth } from '../net/auth';
 import type { GameTransport } from '../net/GameTransport';
 import { abandonResumableRoom, createOfflineRoom, createRoom, joinRoom, onlineEnabled, resumeRoom, RoomError } from '../net/rooms';
 import { ACHIEVEMENTS, DAILY_BONUS_XP, hasDailyBonusAvailable, loadCareer, missionDef, rankForXp } from '../progression';
 import { load } from '../storage';
+import { openAccountDialog } from '../ui/accountDialog';
+import { openAdminDialog } from '../ui/adminDialog';
 import { openCareerDialog } from '../ui/careerDialog';
 import { CodeInput } from '../ui/CodeInput';
 import { openDialog } from '../ui/dialog';
@@ -36,12 +39,16 @@ export class MenuScreen {
     const guideBtn = powerupGuideButton(host.life, '⚡ Ghid');
     guideBtn.classList.remove('powerup-guide-button');
     const settingsBtn = button('⚙ Setări', () => host.openSettings(), 'ghost', 'small');
+    const auth = currentAuth();
+    const isAdmin = onlineEnabled && auth?.user.role === 'admin' && isLoggedInAs(this.playerName());
+    const adminBtn = isAdmin ? button('🛡️ Admin', () => openAdminDialog(), 'danger', 'small') : null;
 
     host.mount('menu', [
       title(true),
       el('div', { class: 'menu-topbar' }, [
         this.playingAs(),
         el('nav', { class: 'menu-nav', attrs: { 'aria-label': 'Meniu rapid' } }, [
+          adminBtn,
           this.leaderboardButton,
           guideBtn,
           settingsBtn,
@@ -60,6 +67,15 @@ export class MenuScreen {
     else if (opts.resume) this.resume();
     else if (opts.invite) this.joinInvite(opts.invite);
     else if (!isTouch && onlineEnabled) this.codeInput.focus();
+
+    // Refresh auth session quietly (updates Admin button / clears revoked sessions).
+    if (onlineEnabled && auth) {
+      const prevRole = auth.user.role;
+      void syncAuth().then((fresh) => {
+        if (!host.isActive() || this.busy) return;
+        if (!fresh || fresh.role !== prevRole) host.go({ to: 'menu', data: {} });
+      });
+    }
   }
 
   private resume(): void {
@@ -95,25 +111,47 @@ export class MenuScreen {
     );
   }
 
-  /** Clickable player profile badge in the top bar: rank icon, name, win streak, edit cue. */
+  /** Clickable player profile badge in the top bar: opens Account modal (lock nickname / login / logout) online, or name edit offline. */
   private playingAs(): HTMLElement {
     const career = loadCareer();
     const { current } = rankForXp(career.xp);
+    const name = this.playerName();
+    const auth = currentAuth();
+    const locked = onlineEnabled && isLoggedInAs(name);
+    const isAdmin = locked && auth?.user.role === 'admin';
+    const actionHint = !onlineEnabled ? '✎' : isAdmin ? '👑' : locked ? '🔒' : '🔓 Blochează';
     const pill = el(
       'button',
       {
-        class: 'profile-pill',
-        attrs: { type: 'button', title: `Rang: ${current.title} (Lv.${current.level}) · Clic ca să schimbi porecla` },
+        class: `profile-pill${locked ? ' locked' : ''}`,
+        attrs: {
+          type: 'button',
+          title: onlineEnabled
+            ? locked
+              ? `Cont protejat (${isAdmin ? 'Admin' : 'blocat cu parolă'}) · Clic pentru opțiuni cont`
+              : 'Clic ca să îți blochezi porecla cu parolă sau să schimbi numele'
+            : 'Schimbă porecla',
+        },
         onClick: () => {
-          if (!this.busy) this.host.go({ to: 'name', data: { edit: true } });
+          if (this.busy) return;
+          if (!onlineEnabled) {
+            this.host.go({ to: 'name', data: { edit: true } });
+            return;
+          }
+          openAccountDialog({
+            currentName: name,
+            onChanged: () => this.host.go({ to: 'menu', data: {} }),
+            onEditGuestName: () => this.host.go({ to: 'name', data: { edit: true } }),
+            onOpenAdmin: () => openAdminDialog(),
+          });
         },
       },
       [
         el('span', { class: 'profile-avatar', text: current.icon, attrs: { 'aria-hidden': 'true' } }),
-        el('span', { class: 'profile-name', text: this.playerName() }),
+        el('span', { class: 'profile-name', text: name }),
         el('span', { class: 'profile-rank', text: `Lv.${current.level}` }),
         career.winStreak >= 2 ? el('span', { class: 'profile-streak', text: `🔥${career.winStreak}`, attrs: { title: `Serie de ${career.winStreak} victorii` } }) : null,
-        el('span', { class: 'profile-edit', text: '✎' }),
+        el('span', { class: 'profile-edit', text: actionHint }),
       ],
     );
     return pill;
