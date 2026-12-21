@@ -23,6 +23,12 @@ export const SFX_NAMES = [
   'ragait', // Suc Zero Zahăr runs out: a burp
   'flex', // Pudră proteică: a deep "flex" grunt
   'fantoma', // Fantomă: "uuuu"
+  'part', // Juicy cartoon fart (taunt, oil drop, funny fail, spectator reaction)
+  'streak', // Double KO / Revenge chime
+  'dominare', // Domination / 3+ streak fanfare
+  'aplauze', // Spectator clapping
+  'ras', // Cartoon laugh
+  'levelup', // Career rank up / mission complete
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 
@@ -234,6 +240,81 @@ const SYNTH: Record<SfxName, Synth> = {
     osc.stop(t + 1.1);
     vib.stop(t + 1.1);
     noise(ctx, out, t, { dur: 0.9, vol: 0.04, filter: 'bandpass', from: 900, to: 600 });
+  },
+  // A juicy multi-stage cartoon fart: low sputtering sawtooth with heavy flutter + air puff.
+  part: (ctx, out, t) => {
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.value = 3.2;
+    filter.frequency.setValueAtTime(520, t);
+    filter.frequency.exponentialRampToValueAtTime(190, t + 0.48);
+    filter.connect(out);
+    const osc = ctx.createOscillator();
+    const flutter = ctx.createOscillator();
+    const depth = ctx.createGain();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(112, t);
+    osc.frequency.exponentialRampToValueAtTime(68, t + 0.28);
+    osc.frequency.setValueAtTime(84, t + 0.3);
+    osc.frequency.exponentialRampToValueAtTime(48, t + 0.52);
+    flutter.frequency.setValueAtTime(26, t);
+    flutter.frequency.linearRampToValueAtTime(17, t + 0.5);
+    depth.gain.setValueAtTime(34, t);
+    depth.gain.linearRampToValueAtTime(18, t + 0.5);
+    flutter.connect(depth).connect(osc.frequency);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.48, t + 0.03);
+    gain.gain.setValueAtTime(0.42, t + 0.24);
+    gain.gain.exponentialRampToValueAtTime(0.16, t + 0.29);
+    gain.gain.exponentialRampToValueAtTime(0.38, t + 0.34);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+    osc.connect(gain).connect(filter);
+    osc.start(t);
+    flutter.start(t);
+    osc.stop(t + 0.58);
+    flutter.stop(t + 0.58);
+    noise(ctx, out, t, { dur: 0.22, vol: 0.16, filter: 'bandpass', from: 480, to: 180 });
+    noise(ctx, out, t + 0.3, { dur: 0.2, vol: 0.14, filter: 'bandpass', from: 360, to: 140 });
+  },
+  // Double KO / Revenge: energetic rising arcade chime.
+  streak: (ctx, out, t) => {
+    [659, 831, 988, 1319].forEach((f, i) =>
+      tone(ctx, out, t + i * 0.06, { type: 'triangle', from: f, dur: i === 3 ? 0.28 : 0.11, vol: 0.26 }),
+    );
+  },
+  // Domination / 3+ streak: hyped brassy arcade power chord.
+  dominare: (ctx, out, t) => {
+    const chords: [number[], number, number][] = [
+      [[262, 392], 0, 0.14],
+      [[330, 494], 0.13, 0.14],
+      [[392, 523, 659], 0.26, 0.45],
+    ];
+    for (const [freqs, at, dur] of chords) {
+      for (const f of freqs) {
+        tone(ctx, out, t + at, { type: 'sawtooth', from: f, dur, vol: 0.08 });
+        tone(ctx, out, t + at, { type: 'triangle', from: f / 2, dur, vol: 0.12 });
+      }
+    }
+  },
+  // Spectator applause: quick rhythmic filtered clap bursts.
+  aplauze: (ctx, out, t) => {
+    for (let i = 0; i < 6; i++) {
+      noise(ctx, out, t + i * 0.085, { dur: 0.055, vol: 0.22 - i * 0.015, filter: 'bandpass', from: 2100, to: 1100 });
+    }
+  },
+  // Cartoon laugh: bouncing "ha-ha-ha-ha!".
+  ras: (ctx, out, t) => {
+    [660, 560, 480, 410].forEach((f, i) =>
+      tone(ctx, out, t + i * 0.095, { type: 'triangle', from: f, to: f * 0.82, dur: 0.08, vol: 0.26 }),
+    );
+  },
+  // Career rank-up / mission completed: sparkling golden arpeggio.
+  levelup: (ctx, out, t) => {
+    [523, 659, 784, 988, 1047].forEach((f, i) => {
+      tone(ctx, out, t + i * 0.075, { type: 'triangle', from: f, dur: i === 4 ? 0.45 : 0.16, vol: 0.25 });
+      tone(ctx, out, t + i * 0.075, { type: 'sine', from: f * 2, dur: i === 4 ? 0.35 : 0.1, vol: 0.08 });
+    });
   },
 };
 

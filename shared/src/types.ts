@@ -21,7 +21,8 @@ export interface PlayerInput extends CarInput {
 /** How a round ended: one car left, nobody left (simultaneous elimination), or the time limit. */
 export type RoundOutcome = '' | 'win' | 'draw' | 'timeout';
 export type OutReason = '' | 'hit' | 'oil' | 'shrink' | 'edge';
-export type SpectatorReaction = 'horn' | 'applause' | 'niceHit';
+export type SpectatorReaction = 'horn' | 'applause' | 'niceHit' | 'fart' | 'laugh';
+export type TauntKind = 'fart' | 'flex' | 'laugh';
 
 export interface PlayerState {
   id: string;
@@ -135,6 +136,7 @@ export type GameEvent =
   | { type: 'roundEnd'; round: number; winnerId: string; outcome: RoundOutcome }
   | { type: 'matchEnd'; standings: string[] }
   | { type: 'reaction'; name: string; reaction: SpectatorReaction }
+  | { type: 'taunt'; playerId: string; name: string; kind: TauntKind }
   /** A power-up appeared on the ring. */
   | { type: 'powerupSpawn'; kind: number; x: number; y: number }
   /** A car drove over a power-up (it takes effect at once). */

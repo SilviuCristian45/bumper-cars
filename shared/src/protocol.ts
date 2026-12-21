@@ -1,5 +1,5 @@
 import { TICK_RATE } from './constants';
-import type { GameEvent, SpectatorReaction } from './types';
+import type { GameEvent, SpectatorReaction, TauntKind } from './types';
 import type { ArenaMap } from './arenaMap';
 
 // Wire contract between the Colyseus room (/server) and ColyseusTransport (/client).
@@ -24,6 +24,7 @@ export type ClientMessage =
   | { type: 'rematchReady'; ready: boolean }
   | { type: 'rematch' } // host, once every human racer is ready
   | { type: 'reaction'; reaction: SpectatorReaction }
+  | { type: 'taunt'; kind: TauntKind } // alive driver: quick comedic taunt (fart / flex / laugh)
   | { type: 'skipRound' } // host, only while onlyBotsAlive
   | { type: 'ping'; t: number }; // answered with MSG_PONG carrying the same t
 
@@ -49,8 +50,10 @@ export interface Pong {
 
 /** Watching a room without a car (joined mid-match or into a full room), besides the MAX_PLAYERS cars. */
 export const MAX_SPECTATORS = 6;
-export const SPECTATOR_REACTIONS = ['horn', 'applause', 'niceHit'] as const satisfies readonly SpectatorReaction[];
+export const SPECTATOR_REACTIONS = ['horn', 'applause', 'niceHit', 'fart', 'laugh'] as const satisfies readonly SpectatorReaction[];
 export const REACTION_COOLDOWN_TICKS = 4 * TICK_RATE;
+export const TAUNT_KINDS = ['fart', 'flex', 'laugh'] as const satisfies readonly TauntKind[];
+export const TAUNT_COOLDOWN_TICKS = 4 * TICK_RATE;
 
 /** Error codes the room rejects joins/creates with (Colyseus ServerError codes). */
 export const ERR_SERVER_FULL = 4001; // too many rooms on the server

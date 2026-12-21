@@ -3,12 +3,12 @@ import type { AwardId, NewRecord } from '@masinute/shared';
 // The end-of-match texts, without Phaser: shared by the 2D podium (ui/Podium.ts) and the 3D one.
 
 export const AWARD_TEXT: Record<AwardId, { title: string; detail: (n: number) => string }> = {
-  batausul: { title: 'Bătăușul', detail: (n) => `cei mai mulți scoși din ring (${n})` },
-  kamikaze: { title: 'Kamikaze', detail: (n) => `cele mai multe ieșiri singur (${n})` },
-  neclintitul: { title: 'Neclintitul', detail: (n) => (n === 0 ? 'n-a ieșit niciodată din ring' : `cele mai puține ieșiri (${n})`) },
-  ciocanarul: { title: 'Ciocănarul', detail: (n) => `cele mai multe lovituri (${n})` },
-  colectionarul: { title: 'Colecționarul', detail: (n) => `${n} power-up-uri adunate` },
-  uriasul: { title: 'Uriașul', detail: (n) => `${n} ${n === 1 ? 'scos' : 'scoși'} din ring cât era mare` },
+  batausul: { title: '👑 Dominatorul', detail: (n) => `a scos ${n} din ring fără milă` },
+  kamikaze: { title: '🤡 Kamikaze de Bâlci', detail: (n) => `a sărit singur de ${n} ${n === 1 ? 'dată' : 'ori'}` },
+  neclintitul: { title: '🪨 Neclintitul', detail: (n) => (n === 0 ? 'n-a căzut niciodată din ring!' : `doar ${n} ${n === 1 ? 'ieșire' : 'ieșiri'}`) },
+  ciocanarul: { title: '🔨 Ciocănarul', detail: (n) => `${n} tamponări la activ` },
+  colectionarul: { title: '🛍️ Vânător de Bonusuri', detail: (n) => `${n} power-up-uri adunate` },
+  uriasul: { title: '🦍 Tancul Bâlciului', detail: (n) => `${n} ${n === 1 ? 'strivit' : 'striviți'} cât era uriaș` },
 };
 
 /** "★ Ai intrat în top! Locul 4 · Ana: record nou, locul 2 ★" (mine first), '' when nobody set one. */

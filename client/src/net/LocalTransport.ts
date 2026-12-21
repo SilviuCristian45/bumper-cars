@@ -99,6 +99,12 @@ export class LocalTransport implements GameTransport {
     else if (msg.type === 'start') startMatch(this.state, this.playerId);
     else if (msg.type === 'lobby') backToLobby(this.state, this.playerId);
     else if (msg.type === 'skipRound') this.skipRound();
+    else if (msg.type === 'taunt') {
+      const p = this.state.players[this.playerId];
+      if (p && p.alive && !p.left && (this.state.phase === 'playing' || this.state.phase === 'intermission')) {
+        this.emit([{ type: 'taunt', playerId: p.id, name: p.name, kind: msg.kind }]);
+      }
+    }
   }
 
   onEvents(cb: (events: GameEvent[]) => void): () => void {

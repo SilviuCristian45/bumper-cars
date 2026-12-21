@@ -233,9 +233,219 @@ button {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 
+/* Live comedic arcade announcer banner (streaks, domination, fart, revenge, roasts) */
+.match-announcer {
+  position: fixed;
+  left: 50%;
+  top: calc(var(--sat) + 98px);
+  transform: translateX(-50%);
+  z-index: 22;
+  max-width: calc(100vw - var(--sal) - var(--sar) - 32px);
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 2px solid var(--ann-color, var(--yellow));
+  background: rgba(18, 8, 36, 0.92);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: clamp(14px, 2.2vw, 17px);
+  font-weight: bold;
+  text-align: center;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55), 0 0 24px var(--ann-glow, rgba(255, 209, 102, 0.35));
+  pointer-events: none;
+}
+
+.match-announcer.pop {
+  animation: announcer-pop 0.28s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+
+@keyframes announcer-pop {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.78) translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) scale(1) translateY(0);
+  }
+}
+
+.match-announcer.mood-fart {
+  --ann-color: #7bf1a8;
+  --ann-glow: rgba(123, 241, 168, 0.45);
+  color: #d8ffe6;
+}
+
+.match-announcer.mood-domination {
+  --ann-color: #ffd166;
+  --ann-glow: rgba(255, 190, 59, 0.58);
+  background: linear-gradient(90deg, rgba(64, 18, 72, 0.95), rgba(86, 48, 12, 0.95));
+  color: #fff0a8;
+}
+
+.match-announcer.mood-streak {
+  --ann-color: #ff9f1c;
+  --ann-glow: rgba(255, 159, 28, 0.48);
+  color: #ffe39a;
+}
+
+.match-announcer.mood-revenge {
+  --ann-color: #ff4d6d;
+  --ann-glow: rgba(255, 77, 109, 0.52);
+  color: #ffd5de;
+}
+
+.match-announcer.mood-comedy {
+  --ann-color: #4cc9f0;
+  --ann-glow: rgba(76, 201, 240, 0.42);
+  color: #dff7ff;
+}
+
+.match-announcer.mood-roast {
+  --ann-color: #ff8fa3;
+  --ann-glow: rgba(255, 143, 163, 0.4);
+  color: #ffe0e7;
+}
+
+/* Quick-taunt bar for alive drivers (Fart / Dominate / Laugh) */
+.match-taunts {
+  position: fixed;
+  left: calc(var(--sal) + 14px);
+  bottom: calc(var(--sab) + 14px);
+  z-index: 21;
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(18, 9, 38, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(125, 89, 190, 0.45);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.match-taunts .btn {
+  min-height: 34px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+
+/* Post-match career XP, rank-up, and mission reward card (shared by 2D and 3D podiums) */
+.reward-card {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(24, 12, 50, 0.88);
+  border: 1.5px solid rgba(255, 209, 102, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+/* 2D podium places the reward card cleanly in the bottom-left corner, clear of podium steps & rematch bar */
+.reward-card.reward-overlay {
+  position: fixed;
+  z-index: 21;
+  left: calc(var(--sal) + 14px);
+  bottom: calc(var(--sab) + 14px);
+  width: min(320px, calc(100vw - 28px));
+  margin: 0;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.levelup-banner {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgba(255, 209, 102, 0.25), rgba(255, 159, 28, 0.25));
+  border: 1px solid var(--yellow);
+  color: #fff2b2;
+  font-size: 13.5px;
+  font-weight: bold;
+  text-align: center;
+}
+
+.reward-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.xp-gain-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe37d, #ffbf3c);
+  color: #220b1a;
+  font-size: 12.5px;
+  font-weight: bold;
+}
+
+.streak-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 107, 53, 0.24);
+  border: 1px solid rgba(255, 159, 28, 0.65);
+  color: #ffd080;
+  font-size: 12.5px;
+  font-weight: bold;
+}
+
+.xp-label {
+  font-size: 12.5px;
+  font-weight: bold;
+  color: var(--text-soft);
+}
+
+.reward-missions-done {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mission-done-pill {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(6, 214, 160, 0.16);
+  border: 1px solid rgba(6, 214, 160, 0.5);
+  color: #7df5d4;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.reward-next-mission {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+@media (max-height: 520px) {
+  .reward-card.reward-overlay {
+    width: 240px;
+    padding: 7px 9px;
+    gap: 4px;
+  }
+}
+
+/* On touch devices keep quick taunts at top-center, well away from thumb joystick & boost. */
+body.touch .match-taunts {
+  left: 50%;
+  bottom: auto;
+  top: calc(var(--sat) + 46px);
+  transform: translateX(-50%);
+}
+
 @media (max-height: 480px) {
   .match-callout {
     top: calc(var(--sat) + 42px);
+  }
+  .match-announcer {
+    top: calc(var(--sat) + 86px);
+    padding: 6px 13px;
+    font-size: 13px;
   }
 }
 

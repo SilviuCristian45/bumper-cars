@@ -2,6 +2,7 @@ import { MAX_PLAYERS, sanitizeName } from '@masinute/shared';
 import { isTouch } from '../device';
 import type { GameTransport } from '../net/GameTransport';
 import { abandonResumableRoom, createOfflineRoom, createRoom, joinRoom, onlineEnabled, resumeRoom, RoomError } from '../net/rooms';
+import { loadCareer, missionDef, rankForXp } from '../progression';
 import { load } from '../storage';
 import { CodeInput } from '../ui/CodeInput';
 import { openDialog } from '../ui/dialog';
@@ -49,6 +50,7 @@ export class MenuScreen {
       host.otherClient === '3d' ? news3dBanner(opts.invite) : null,
       el('div', { class: 'cards' }, [this.createCreateCard(), this.createJoinCard()]),
       this.createSoloStrip(),
+      this.createCareerStrip(),
       this.status,
       installHint(),
     ]);
@@ -92,24 +94,62 @@ export class MenuScreen {
     );
   }
 
-  /** Clickable player profile badge in the top bar: "👤 {nume} ✎". */
+  /** Clickable player profile badge in the top bar: rank icon, name, win streak, edit cue. */
   private playingAs(): HTMLElement {
+    const career = loadCareer();
+    const { current } = rankForXp(career.xp);
     const pill = el(
       'button',
       {
         class: 'profile-pill',
-        attrs: { type: 'button', title: 'Schimbă porecla' },
+        attrs: { type: 'button', title: `Rang: ${current.title} (Lv.${current.level}) · Clic ca să schimbi porecla` },
         onClick: () => {
           if (!this.busy) this.host.go({ to: 'name', data: { edit: true } });
         },
       },
       [
-        el('span', { class: 'profile-avatar', text: '🏎️', attrs: { 'aria-hidden': 'true' } }),
+        el('span', { class: 'profile-avatar', text: current.icon, attrs: { 'aria-hidden': 'true' } }),
         el('span', { class: 'profile-name', text: this.playerName() }),
-        el('span', { class: 'profile-edit', text: '✎ schimbă' }),
+        el('span', { class: 'profile-rank', text: `Lv.${current.level}` }),
+        career.winStreak >= 2 ? el('span', { class: 'profile-streak', text: `🔥${career.winStreak}`, attrs: { title: `Serie de ${career.winStreak} victorii` } }) : null,
+        el('span', { class: 'profile-edit', text: '✎' }),
       ],
     );
     return pill;
+  }
+
+  /** Compact Career Rank + 3 active mini-missions strip under the solo bar (Zeigarnik retention hook). */
+  private createCareerStrip(): HTMLElement {
+    const career = loadCareer();
+    const info = rankForXp(career.xp);
+    const barFill = el('div', { class: 'xp-bar-fill' });
+    barFill.style.width = `${info.pct}%`;
+    const rankText = info.next
+      ? `${info.current.icon} ${info.current.title} · Lv.${info.current.level} (${info.into}/${info.needed} XP)`
+      : `${info.current.icon} ${info.current.title} · Lv.${info.current.level} (MAX)`;
+
+    const chips = career.missions.map((m) => {
+      const def = missionDef(m.id);
+      const pct = Math.min(100, Math.round((m.progress / def.target) * 100));
+      const fill = el('div', { class: 'mission-bar-fill' });
+      fill.style.width = `${pct}%`;
+      return el('div', { class: 'mission-chip' }, [
+        el('div', { class: 'mission-chip-top' }, [
+          el('span', { class: 'mission-chip-label', text: `${def.icon} ${def.label}` }),
+          el('span', { class: 'mission-chip-count', text: `${m.progress}/${def.target}` }),
+        ]),
+        el('div', { class: 'mission-bar' }, [fill]),
+      ]);
+    });
+
+    return el('div', { class: 'career-strip panel-card' }, [
+      el('div', { class: 'career-head' }, [
+        el('span', { class: 'career-rank-title', text: rankText }),
+        el('span', { class: 'career-bonus', text: onlineEnabled ? '⚡ +50% XP online' : '🎯 Misiuni active' }),
+      ]),
+      el('div', { class: 'xp-bar compact' }, [barFill]),
+      el('div', { class: 'mission-list' }, chips),
+    ]);
   }
 
   private createCreateCard(): HTMLElement {

@@ -47,9 +47,25 @@ const COPIED_MS = 1500;
 const SHARE_LABEL = isTouch ? '📤 Trimite invitația' : '🔗 Copiază link';
 const ARENA_ICONS: Record<ArenaMap, string> = { classic: '🎡', winter: '❄️' };
 
+interface ModePreset {
+  id: string;
+  label: string;
+  rounds: number;
+  powerups: boolean;
+  puFreq: number;
+  specialRounds: boolean;
+}
+
+const MODE_PRESETS: readonly ModePreset[] = [
+  { id: 'classic', label: '🎡 Clasic', rounds: 3, powerups: true, puFreq: 3, specialRounds: false },
+  { id: 'chaos', label: '🔥 Haos Total', rounds: 5, powerups: true, puFreq: 5, specialRounds: true },
+  { id: 'duel', label: '⚔️ Duel Pur', rounds: 5, powerups: false, puFreq: 3, specialRounds: false },
+];
+
 /** Room hub: top invite & utility bar, players card with inline bot controls, and compact match settings with hero Start CTA. */
 export class LobbyScreen {
   private rows: PlayerRow[] = [];
+  private presetButtons: { preset: ModePreset; btn: HTMLButtonElement }[] = [];
   private arenaButtons: { map: ArenaMap; btn: HTMLButtonElement }[] = [];
   private roundButtons: HTMLButtonElement[] = [];
   private levelButtons: HTMLButtonElement[] = [];
@@ -203,6 +219,12 @@ export class LobbyScreen {
   private createSide(): HTMLElement {
     this.roleBadge = el('span', { class: 'role-badge' });
 
+    this.presetButtons = MODE_PRESETS.map((preset) => {
+      const btn = button(preset.label, () => this.applyPreset(preset), 'secondary', 'small');
+      btn.classList.add('seg-btn', 'preset-btn');
+      return { preset, btn };
+    });
+
     this.arenaButtons = ARENA_MAPS.map((map) => {
       const btn = button(`${ARENA_ICONS[map]} ${ARENA_LABELS[map]}`, () => this.transport.send({ type: 'arenaMap', map }), 'secondary', 'small');
       btn.classList.add('seg-btn', 'arena-btn');
@@ -251,6 +273,10 @@ export class LobbyScreen {
       el('div', { class: 'lobby-card-header' }, [
         el('span', { class: 'card-title', text: 'Setări meci' }),
         this.roleBadge,
+      ]),
+      el('div', { class: 'setting-block' }, [
+        el('span', { class: 'setting-label', text: 'Stil de joc' }),
+        el('div', { class: 'seg-group preset-group' }, this.presetButtons.map((p) => p.btn)),
       ]),
       el('div', { class: 'setting-block' }, [
         el('span', { class: 'setting-label', text: 'Hartă' }),
@@ -329,6 +355,15 @@ export class LobbyScreen {
     setText(this.roleBadge, isHost ? '👑 Ești host' : '👀 Aștepți hostul');
     this.roleBadge.classList.toggle('is-host', isHost);
 
+    this.presetButtons.forEach(({ preset, btn }) => {
+      const specialMatches = !this.transport.online || state.specialRounds === preset.specialRounds;
+      const freqMatches = !preset.powerups || state.puFreq === preset.puFreq;
+      const active = state.roundsTotal === preset.rounds && state.powerups === preset.powerups && freqMatches && specialMatches;
+      setButtonStyle(btn, active ? 'accent' : 'secondary');
+      btn.setAttribute('aria-pressed', String(active));
+      btn.disabled = !isHost && !active;
+    });
+
     this.arenaButtons.forEach(({ map, btn }) => {
       const active = state.arenaMap === map;
       setButtonStyle(btn, active ? 'primary' : 'secondary');
@@ -405,6 +440,14 @@ export class LobbyScreen {
   private cycleBotLevel(botId: string): void {
     const bot = this.transport.getState().players[botId];
     if (bot?.isBot) this.transport.send({ type: 'setBotLevel', botId, level: nextBotLevel(bot.botLevel) });
+  }
+
+  /** Applies a 1-click lobby mode preset using the standard host lobby messages. */
+  private applyPreset(preset: ModePreset): void {
+    this.transport.send({ type: 'rounds', rounds: preset.rounds });
+    this.transport.send({ type: 'powerups', on: preset.powerups });
+    if (preset.powerups) this.transport.send({ type: 'powerupFreq', level: preset.puFreq });
+    if (this.transport.online) this.transport.send({ type: 'specialRounds', on: preset.specialRounds });
   }
 
   private async share(): Promise<void> {

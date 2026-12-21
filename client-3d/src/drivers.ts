@@ -334,6 +334,73 @@ const goldfish: Builder = () => {
   ];
 };
 
+/** Moș Crăciun: red coat with white fur trim, belt & gold buckle, fluffy beard, crooked Santa hat and mini sack. */
+const santa: Builder = () => {
+  const red = 0xd62828;
+  const fur = WHITE;
+  const sack = 0x8b5a2b;
+  return [
+    // Coat torso with white fur trim and black belt + gold buckle
+    at(new THREE.BoxGeometry(8, 10, 11), red, -4.5, 25.5, 0),
+    at(new THREE.BoxGeometry(8.4, 2.2, 11.4), DARK, -4.5, 24.5, 0),
+    at(new THREE.BoxGeometry(1.2, 2.6, 3.2), GOLD, -0.3, 24.5, 0),
+    at(new THREE.BoxGeometry(8.5, 1.8, 11.5), fur, -4.5, 30.2, 0),
+    // Stubby red sleeves with white cuffs
+    ...[-1, 1].map((s) => at(new THREE.BoxGeometry(5, 3.2, 3), red, -1.5, 27.5, s * 6.5)),
+    ...[-1, 1].map((s) => at(new THREE.BoxGeometry(1.4, 3.4, 3.3), fur, 1.2, 27.5, s * 6.5)),
+    // Round head, rosy cheeks, twinkling eyes
+    at(new THREE.SphereGeometry(5, 10, 7), SKIN, -3.5, 35.5, 0),
+    ...eyes(1.1, 36.8, 1.9, 0.85),
+    at(new THREE.SphereGeometry(1.1, 6, 4), 0xf28482, 1.4, 35.2, 0),
+    ...[-1, 1].map((s) => at(new THREE.SphereGeometry(1.0, 5, 4), 0xff8fab, 0.4, 34.8, s * 3.1)),
+    // Fluffy layered white beard & mustache
+    at(new THREE.IcosahedronGeometry(4.4, 0).scale(0.85, 1.05, 1.15), fur, 0.6, 31.8, 0),
+    at(new THREE.IcosahedronGeometry(3.1, 0), fur, 1.6, 29.2, 0),
+    ...[-1, 1].map((s) => at(new THREE.SphereGeometry(1.6, 6, 4).scale(0.9, 0.7, 1.3), fur, 1.8, 33.8, s * 1.6)),
+    // Crooked Santa hat with white fur brim & pom-pom
+    at(new THREE.TorusGeometry(4.9, 1.35, 5, 12).rotateX(Math.PI / 2), fur, -3.5, 39.2, 0),
+    at(new THREE.ConeGeometry(4.8, 9.5, 9).rotateZ(0.32), red, -5.2, 43.8, 0),
+    at(new THREE.SphereGeometry(2.0, 7, 5), fur, -7.2, 48.2, 0),
+    // Mini brown gift sack behind the seat
+    at(new THREE.IcosahedronGeometry(4.2, 0).scale(0.8, 1.05, 1.15), sack, -10.5, 27.5, 0),
+    at(new THREE.BoxGeometry(2.4, 2.4, 2.4), 0x06d6a0, -10.2, 31.8, -1.8),
+    at(new THREE.BoxGeometry(2.2, 2.2, 2.2), GOLD, -10.0, 31.6, 1.8),
+  ];
+};
+
+/** Frosty the Snowman: two stacked snowballs, carrot nose, coal buttons & smile, striped winter scarf, black top hat & twig arms. */
+const frosty: Builder = () => {
+  const snow = 0xf4faff;
+  const ice = 0xdff2ff;
+  const carrot = 0xff7b00;
+  const twig = 0x6b4423;
+  const scarfPaint: Paint = (_x, _y, z) => (Math.floor((z + 10) * 0.8) % 2 === 0 ? 0xe63946 : 0x2a9d8f);
+  return [
+    // Belly & head snowballs
+    at(new THREE.SphereGeometry(6.4, 10, 7).scale(0.95, 0.9, 1), (_x, y) => (y < -2 ? ice : snow), -4.2, 26.2, 0),
+    at(new THREE.SphereGeometry(4.8, 10, 7), snow, -3.6, 35.6, 0),
+    // Coal buttons on the belly
+    at(new THREE.SphereGeometry(0.95, 6, 4), DARK, 1.8, 28.0, 0),
+    at(new THREE.SphereGeometry(0.95, 6, 4), DARK, 1.9, 24.8, 0),
+    // Cozy striped scarf + fluttering tail
+    at(new THREE.TorusGeometry(4.5, 1.35, 5, 12).rotateX(Math.PI / 2), scarfPaint, -3.8, 31.3, 0),
+    at(new THREE.BoxGeometry(2.2, 5.5, 2.2).rotateZ(0.25), scarfPaint, -1.0, 28.8, 4.4),
+    // Coal eyes, smile, and iconic carrot nose
+    ...eyes(0.9, 36.8, 1.85, 0.85, DARK),
+    at(new THREE.ConeGeometry(1.1, 5.5, 6).rotateZ(-Math.PI / 2), carrot, 3.3, 35.3, 0),
+    ...[-2.1, -1.1, 0, 1.1, 2.1].map((z) =>
+      at(new THREE.SphereGeometry(0.55, 5, 3), DARK, 0.9 - Math.abs(z) * 0.12, 33.4 + Math.abs(z) * 0.35, z),
+    ),
+    // Black top hat with red ribbon & holly berry
+    at(new THREE.CylinderGeometry(6.2, 6.2, 1.1, 12), DARK, -3.6, 39.8, 0),
+    at(new THREE.CylinderGeometry(4.2, 3.8, 6.8, 10), DARK, -3.6, 43.4, 0),
+    at(new THREE.CylinderGeometry(4.05, 4.05, 1.4, 10), 0xe63946, -3.6, 41.0, 0),
+    at(new THREE.SphereGeometry(0.9, 6, 4), 0x06d6a0, 0.4, 41.3, 1.6),
+    // Cute twig arms pointing forward
+    ...[-1, 1].map((s) => at(new THREE.CylinderGeometry(0.55, 0.65, 7.5, 5).rotateZ(-1.1).rotateY(s * 0.35), twig, -1.5, 28.5, s * 7.2)),
+  ];
+};
+
 /**
  * The characters by PlayerState.driver (0 = the plain driver). The numbers go over the wire (players
  * see each other's picks), so only ever append, up to DRIVER_COUNT. The first six are the fair bots'.
@@ -358,6 +425,8 @@ const DRIVERS: readonly (Builder | null)[] = [
   chatRobot,
   twinRobot,
   bookRobot,
+  santa,
+  frosty,
 ];
 if (DRIVERS.length !== DRIVER_COUNT + 1) throw new Error('drivers.ts: one character per DRIVER_COUNT');
 
@@ -377,6 +446,8 @@ export const DRIVER_NAMES: readonly string[] = [
   'ChatGPT',
   'Gemini',
   'Claude',
+  'Moș Crăciun',
+  'Frosty',
 ];
 
 /** The character driving this player's car: the player's pick, a fair bot's own one, or 0 (plain driver). */

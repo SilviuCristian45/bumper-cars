@@ -175,7 +175,7 @@ export class Match {
       return;
     }
     const me = state.players[t.playerId];
-    this.experience.onEvents(this.events);
+    this.experience.onEvents(this.events, state);
     const watched = this.experience.update(state, !!this.confirm || t.isPaused());
     if (watched !== null && this.drivingCamera === null) {
       this.drivingCamera = this.world.rig.mode;
@@ -230,6 +230,7 @@ export class Match {
         rematch: this.transport.online ? this.transport : undefined,
         testMatch: !!this.opts.newMatch,
         onContinue: () => this.onContinue(),
+        bestStreak: this.experience.bestStreak(this.transport.playerId),
       });
       this.world.scene.add(this.podium.group);
       this.board.setVisible(false);

@@ -6,6 +6,7 @@ import { reducedEffects } from '@client/settings';
 import { el } from '@client/ui/el';
 import { button, setText } from '@client/ui/html';
 import type { GameTransport } from '@client/net/GameTransport';
+import { createRewardCard, recordMatchResult } from '@client/progression';
 import { RematchControls } from '@client/ui/RematchControls';
 import { AWARD_TEXT, recordsLine } from '@client/ui/matchEnd';
 import { carGeometry } from './Car';
@@ -41,6 +42,7 @@ export interface PodiumOptions {
   testMatch: boolean;
   onContinue: () => void;
   rematch?: GameTransport | undefined;
+  bestStreak?: number;
 }
 
 interface Place {
@@ -112,11 +114,13 @@ export class Podium3D {
     if (!isTouch) this.continueButton.textContent += ' (Enter)';
     this.waitText = el('p', { class: 'podium-wait', text: 'Așteaptă ca hostul să revină în lobby.' });
     this.rematch = opts.rematch ? new RematchControls(opts.rematch) : null;
+    const reward = opts.testMatch ? null : recordMatchResult(state, opts.me, opts.online, opts.bestStreak ?? 0);
     this.panel = el('div', { class: 'podium-panel' }, [
       el('h2', { text: 'Gata meciul!' }),
       this.records,
       this.table(state, standings),
       this.awards(state),
+      reward ? createRewardCard(reward) : null,
       this.continueButton,
       this.waitText,
       this.rematch?.root,

@@ -5,6 +5,7 @@ import { FONT, GAME_H, GAME_W, SIDE_W, TOUCH_LAYOUT } from '../render/layout';
 import { hexColor } from '../render/powerupInfo';
 import { TEX } from '../render/textures';
 import type { GameTransport } from '../net/GameTransport';
+import { createRewardCard, recordMatchResult } from '../progression';
 import { reducedEffects } from '../settings';
 import { AWARD_TEXT, recordsLine } from './matchEnd';
 import { TextButton } from './TextButton';
@@ -49,6 +50,7 @@ export interface PodiumOptions {
   /** Enter, a tap on the button: a new match (test) or back to the lobby (host). */
   onContinue: () => void;
   rematch?: GameTransport | undefined;
+  bestStreak?: number;
 }
 
 export class Podium {
@@ -57,6 +59,7 @@ export class Podium {
   private readonly button: TextButton;
   private readonly waitText: Phaser.GameObjects.Text;
   private readonly rematch: RematchControls | null;
+  private readonly rewardEl: HTMLElement | null = null;
   /** "Ai intrat în top!" / "Record nou!" once the server has saved the match, or the offline note. */
   private readonly recordText: Phaser.GameObjects.Text;
   private recordsShown: readonly NewRecord[] | null = null;
@@ -96,6 +99,15 @@ export class Podium {
       this.rematch.root.classList.add('rematch-overlay');
       document.body.append(this.rematch.root);
     }
+    if (!opts.testMatch) {
+      const reward = recordMatchResult(state, opts.me, opts.online, opts.bestStreak ?? 0);
+      if (reward) {
+        const card = createRewardCard(reward);
+        card.classList.add('reward-overlay');
+        document.body.append(card);
+        this.rewardEl = card;
+      }
+    }
     this.update(state, []);
   }
 
@@ -112,6 +124,7 @@ export class Podium {
 
   destroy(): void {
     this.rematch?.root.remove();
+    this.rewardEl?.remove();
     for (const part of this.parts) part.destroy();
   }
 

@@ -258,8 +258,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleEvents(events: GameEvent[]): void {
-    this.experience.onEvents(events);
     const state = this.transport.getState();
+    this.experience.onEvents(events, state);
     const meId = this.transport.playerId;
     for (const e of events) {
       if (e.type === 'bump') {
@@ -488,6 +488,7 @@ export class GameScene extends Phaser.Scene {
       testMatch: !!this.data_.newMatch,
       depth: DEPTH.podium,
       onContinue: () => this.onContinue(),
+      bestStreak: this.experience.bestStreak(this.transport.playerId),
     });
     playSfx('final');
   }

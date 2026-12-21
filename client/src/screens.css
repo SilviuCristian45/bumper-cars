@@ -602,6 +602,153 @@
   white-space: nowrap;
 }
 
+.profile-rank {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 209, 102, 0.16);
+  border: 1px solid rgba(255, 209, 102, 0.4);
+  color: var(--yellow);
+  font-size: 11.5px;
+  font-weight: bold;
+}
+
+.profile-streak {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 107, 53, 0.22);
+  border: 1px solid rgba(255, 159, 28, 0.6);
+  color: #ffc870;
+  font-size: 11.5px;
+  font-weight: bold;
+}
+
+/* Career Rank + 3 active mini-missions strip on the Menu */
+.career-strip {
+  margin-top: 12px;
+  width: 100%;
+  padding: 11px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  border-color: rgba(255, 209, 102, 0.32);
+}
+
+.career-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.career-rank-title {
+  font-size: 14px;
+  font-weight: bold;
+  color: var(--yellow);
+}
+
+.career-bonus {
+  font-size: 12px;
+  font-weight: bold;
+  color: #8ee3ff;
+}
+
+.xp-bar {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(14, 7, 30, 0.9);
+  border: 1px solid rgba(125, 89, 190, 0.45);
+  overflow: hidden;
+}
+
+.xp-bar.compact {
+  height: 7px;
+}
+
+.xp-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff9f1c, #ffd166, #ffe999);
+  box-shadow: 0 0 10px rgba(255, 209, 102, 0.55);
+  transition: width 0.5s ease-out;
+}
+
+.mission-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mission-chip {
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(18, 9, 38, 0.68);
+  border: 1px solid rgba(125, 89, 190, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mission-chip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.mission-chip-label {
+  color: var(--text-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mission-chip-count {
+  font-weight: bold;
+  color: var(--yellow);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+.mission-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(42, 22, 82, 0.85);
+  overflow: hidden;
+}
+
+.mission-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #06d6a0, #4cc9f0);
+}
+
+@media (max-width: 720px) {
+  .mission-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-height: 520px) {
+  .career-strip {
+    margin-top: 6px;
+    padding: 7px 10px;
+    gap: 5px;
+  }
+  .career-rank-title {
+    font-size: 12px;
+  }
+  .mission-chip {
+    padding: 4px 8px;
+  }
+  .mission-chip-top {
+    font-size: 11px;
+  }
+}
+
 .menu-nav {
   display: flex;
   flex-wrap: wrap;
@@ -1526,6 +1673,17 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   width: 100%;
+}
+
+.preset-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+}
+
+.preset-btn {
+  padding: 6px 6px;
+  font-size: 13px;
 }
 
 .seg-btn {

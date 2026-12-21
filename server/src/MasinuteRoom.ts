@@ -41,6 +41,8 @@ import {
   skipBotRound,
   startMatch,
   SPECTATOR_REACTIONS,
+  TAUNT_COOLDOWN_TICKS,
+  TAUNT_KINDS,
   TICK_RATE,
   type GameEvent,
   type GameState,
@@ -108,6 +110,7 @@ export class MasinuteRoom extends Room<{ state: RoomState }> {
   private readonly spectators = new Map<string, string>();
   private readonly awaySpectators = new Set<string>();
   private readonly lastReactionTick = new Map<string, number>();
+  private readonly lastTauntTick = new Map<string, number>();
   /** Back to the lobby on its own: a finished match without a human player to press the button. */
   private hostlessPodium: Delayed | undefined;
   /** A field so tests can shorten it. */
@@ -209,6 +212,15 @@ export class MasinuteRoom extends Room<{ state: RoomState }> {
       if (!name || !reaction || this.game.tick - (this.lastReactionTick.get(id) ?? -Infinity) < REACTION_COOLDOWN_TICKS) return;
       this.lastReactionTick.set(id, this.game.tick);
       this.pendingEvents.push({ type: 'reaction', name, reaction });
+    });
+    this.onMessage('taunt', (client, msg: { kind?: unknown }) => {
+      const id = client.sessionId;
+      const p = this.game.players[id];
+      if ((this.game.phase !== 'playing' && this.game.phase !== 'intermission') || !p || !p.alive || p.left) return;
+      const kind = TAUNT_KINDS.find((k) => k === msg?.kind);
+      if (!kind || this.game.tick - (this.lastTauntTick.get(id) ?? -Infinity) < TAUNT_COOLDOWN_TICKS) return;
+      this.lastTauntTick.set(id, this.game.tick);
+      this.pendingEvents.push({ type: 'taunt', playerId: id, name: p.name, kind });
     });
     // The room is never locked: a match in progress takes spectators (onJoin), and onJoin refuses the rest.
     this.onMessage('lobby', (client) => {
