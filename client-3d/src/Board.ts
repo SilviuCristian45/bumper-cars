@@ -23,7 +23,7 @@ export class Board {
   }
 
   update(state: Readonly<GameState>, view: RenderView, dt: number): void {
-    this.world.updateArena(state.arenaMap, dt, view.ringRadius, shrinkPreviewRadius(state));
+    this.world.updateArena(state.arenaMap, dt, view.ringRadius, shrinkPreviewRadius(state), state.roundTick);
     this.powerups.update(state, dt);
     this.cars.update(state, view, dt);
     if (this.cars.shake > 0) {

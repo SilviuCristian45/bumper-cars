@@ -5,6 +5,7 @@ import {
   BOT_MEDIUM,
   BOT_NAMES,
   createGameState,
+  isRaceMap,
   runTick,
   startMatch,
   TICK_MS,
@@ -60,7 +61,7 @@ export class Demo {
       this.events = [];
     }
     this.board.update(this.state, view, dtMs / 1000);
-    this.world.rig.orbit(dtMs / 1000);
+    this.world.rig.orbit(dtMs / 1000, isRaceMap(map));
   }
 
   dispose(): void {

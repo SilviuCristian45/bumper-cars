@@ -1,4 +1,5 @@
 import {
+  BOOST_TICKS,
   BUMP_EVENT_MIN,
   CAR_MASS,
   CAR_RADIUS,
@@ -28,6 +29,7 @@ import {
   salinaPillarActive,
   type ArenaMap,
 } from './arenaMap';
+import { nearestTrackPoint, RACE_BOOST_PADS, RACE_HALF_WIDTH } from './raceTrack';
 import { TUNING } from './tuning';
 import type { GameEvent, PlayerState } from './types';
 
@@ -158,8 +160,8 @@ function giantMassPct(p: PlayerState): number {
  * order so the result is deterministic.
  */
 export function collide(a: PlayerState, b: PlayerState, tick: number, events: GameEvent[]): void {
-  // Fantomă: passes through everyone, both ways.
-  if (isGhost(a) || isGhost(b)) return;
+  // Fantomă or a car that has already finished the race: passes through everyone, both ways.
+  if (isGhost(a) || isGhost(b) || a.racePlace > 0 || b.racePlace > 0) return;
   let dx = b.x - a.x;
   let dy = b.y - a.y;
   const ra = carRadius(a);
@@ -345,6 +347,70 @@ export function collideSalinaPillars(p: PlayerState, ringRadius: number, events:
       const cx = px + idiv(SALINA_PILLAR_RADIUS * nx, TRIG_ONE);
       const cy = py + idiv(SALINA_PILLAR_RADIUS * ny, TRIG_ONE);
       events.push({ type: 'spring', playerId: p.id, x: cx, y: cy });
+    }
+  }
+}
+
+/**
+ * Transfăgărășan racing mode: glowing turbo chevron pads surge the car forward along the pad's heading.
+ * Triggers the standard boost state briefly so flame FX & speed cap engage cleanly.
+ */
+export function applyRaceBoostPad(p: PlayerState, events: GameEvent[]): void {
+  if (p.racePlace > 0) return;
+  for (const pad of RACE_BOOST_PADS) {
+    const px = pad.x * FP;
+    const py = pad.y * FP;
+    const r = (pad.radiusPx + 14) * FP;
+    const dx = p.x - px;
+    const dy = p.y - py;
+    if (dx * dx + dy * dy > r * r) continue;
+    const wasBoosting = p.boostTicks > 0;
+    p.boostTicks = Math.max(p.boostTicks, Math.min(BOOST_TICKS, 6));
+    const fx = icos(pad.heading);
+    const fy = isin(pad.heading);
+    const surge = 360;
+    p.vx += idiv(fx * surge, TRIG_ONE);
+    p.vy += idiv(fy * surge, TRIG_ONE);
+    const speed = isqrt(p.vx * p.vx + p.vy * p.vy);
+    const cap = TUNING.boostMaxSpeed;
+    if (speed > cap) {
+      p.vx = idiv(p.vx * cap, speed);
+      p.vy = idiv(p.vy * cap, speed);
+    }
+    if (!wasBoosting) events.push({ type: 'boost', playerId: p.id });
+    return;
+  }
+}
+
+/**
+ * Transfăgărășan racing mode: elastic mountain guardrails keep cars inside the road corridor.
+ * Reflects outward velocity softly and trims a little tangential speed so clean driving beats wall-riding.
+ */
+export function collideRaceGuardrails(p: PlayerState, events: GameEvent[]): void {
+  const proj = nearestTrackPoint(p.x, p.y);
+  const maxOffset = Math.max(FP, RACE_HALF_WIDTH - carRadius(p));
+  if (proj.dist2 <= maxOffset * maxOffset) return;
+
+  const dist = Math.max(1, isqrt(proj.dist2));
+  // Unit normal pointing INWARD from the car toward the centerline.
+  const nx = idiv((proj.cx - p.x) * TRIG_ONE, dist);
+  const ny = idiv((proj.cy - p.y) * TRIG_ONE, dist);
+  const excess = dist - maxOffset;
+  p.x += idiv(excess * nx, TRIG_ONE);
+  p.y += idiv(excess * ny, TRIG_ONE);
+
+  // Velocity along inward normal; negative means driving into the barrier.
+  const vn = idiv(p.vx * nx + p.vy * ny, TRIG_ONE);
+  if (vn < 0) {
+    // Bounce softly (0.45 restitution -> total normal change 1.45 * |vn|) + slight tangential friction (92%).
+    const bounce = idiv(-vn * 145, 100);
+    p.vx = idiv(p.vx * 92, 100) + idiv(bounce * nx, TRIG_ONE);
+    p.vy = idiv(p.vy * 92, 100) + idiv(bounce * ny, TRIG_ONE);
+    const impact = -vn;
+    if (impact >= 520 && p.racePlace === 0) {
+      const wx = p.x - idiv(carRadius(p) * nx, TRIG_ONE);
+      const wy = p.y - idiv(carRadius(p) * ny, TRIG_ONE);
+      events.push({ type: 'wallBump', playerId: p.id, x: wx, y: wy, force: impact });
     }
   }
 }

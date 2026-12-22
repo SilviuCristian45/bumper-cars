@@ -1,4 +1,4 @@
-import { applyGameTuning, type GameEvent, type GameState } from '@masinute/shared';
+import { applyGameTuning, isRaceMap, type GameEvent, type GameState } from '@masinute/shared';
 import { keepScreenOn } from '@client/device-apis';
 import { isTouch } from '@client/device';
 import { CombinedInput } from '@client/input/CombinedInput';
@@ -71,7 +71,8 @@ export class Match {
     requireLandscape(life);
     keepScreenOn(life);
     life.onEnd(fullscreenOnFirstTap());
-    world.rig.setMode(getCameraMode());
+    // Transfăgărășan racing feels best in chase camera by default (still toggleable with C).
+    world.rig.setMode(isRaceMap(transport.getState().arenaMap) ? 'chase' : getCameraMode());
 
     this.board = new Board(world, transport.playerId);
     this.hud = new Hud(transport.playerId, !isTouch);
@@ -207,7 +208,7 @@ export class Match {
     this.board.update(state, this.view, dt);
     const car = this.board.cars.carOf(followId);
     const follow = car && followed?.alive && !car.falling ? { x: car.root.position.x, z: car.root.position.z, yaw: car.root.rotation.y } : null;
-    this.world.rig.update(dt, follow);
+    this.world.rig.update(dt, follow, isRaceMap(state.arenaMap));
     this.world.arena.setNetFromBelow(this.world.rig.mode === 'chase' && !!follow);
     this.syncPodium(state, dt);
     this.debug?.update(state, this.view, t.playerId, dtMs, t.isPaused(), this.world.rig.camera, t.netStats?.());

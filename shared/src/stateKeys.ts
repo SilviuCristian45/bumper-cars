@@ -88,6 +88,11 @@ export const PLAYER_STATE_KEYS = [
   'outReason',
   'outBy',
   'rematchReady',
+  'raceLap',
+  'raceCheck',
+  'raceProgress',
+  'racePlace',
+  'raceFinishTick',
 ] as const satisfies readonly (keyof PlayerState)[];
 
 /** The decoded schema as the Colyseus SDK hands it over: players in a MapSchema. */

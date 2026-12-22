@@ -3,11 +3,12 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { mapRadius, type ArenaMap } from '@masinute/shared';
+import { isRaceMap, mapRadius, type ArenaMap } from '@masinute/shared';
 import { Arena } from './Arena';
 import { CameraRig } from './CameraRig';
 import { SalinaArena } from './SalinaArena';
 import { Scenery } from './Scenery';
+import { TransfagarasanArena } from './TransfagarasanArena';
 import { WinterArena } from './WinterArena';
 import type { Quality } from './settings3d';
 import { toWorld } from './coords';
@@ -15,6 +16,7 @@ import { toWorld } from './coords';
 const BG = 0x120a24;
 const WINTER_BG = 0x092339;
 const SALINA_BG = 0x09131c;
+const RACE_BG = 0x070d1f;
 
 /**
  * Everything that does not depend on which match is shown: renderer, scene, lights, the ring, the
@@ -28,6 +30,7 @@ export class World {
   readonly scenery: Scenery;
   private winter: WinterArena | undefined;
   private salina: SalinaArena | undefined;
+  private transfagarasan: TransfagarasanArena | undefined;
   private readonly sun: THREE.DirectionalLight;
   private arenaMap: ArenaMap = 'classic';
   private readonly composer: EffectComposer | null = null;
@@ -81,12 +84,13 @@ export class World {
     if (this.arenaMap === 'classic') this.scenery.update(dt);
   }
 
-  updateArena(map: ArenaMap, dt: number, radius: number, preview: number): void {
+  updateArena(map: ArenaMap, dt: number, radius: number, preview: number, roundTick = 0): void {
     if (map !== this.arenaMap) {
       this.arenaMap = map;
       if (this.quality === 'high') this.fitShadow(map);
       const winter = map === 'winter';
       const salina = map === 'salina';
+      const race = isRaceMap(map);
       if (winter && !this.winter) {
         this.winter = new WinterArena(this.quality);
         this.scene.add(this.winter.group);
@@ -95,26 +99,36 @@ export class World {
         this.salina = new SalinaArena(this.quality);
         this.scene.add(this.salina.group);
       }
+      if (race && !this.transfagarasan) {
+        this.transfagarasan = new TransfagarasanArena(this.quality);
+        this.scene.add(this.transfagarasan.group);
+      }
       if (this.winter) this.winter.group.visible = winter;
       if (this.salina) this.salina.group.visible = salina;
+      if (this.transfagarasan) this.transfagarasan.group.visible = race;
       this.arena.group.visible = this.scenery.group.visible = map === 'classic';
-      const sky = winter ? WINTER_BG : salina ? SALINA_BG : BG;
+      const sky = winter ? WINTER_BG : salina ? SALINA_BG : race ? RACE_BG : BG;
       (this.scene.background as THREE.Color).setHex(sky);
-      this.scene.fog!.color.setHex(sky);
+      const fog = this.scene.fog as THREE.Fog;
+      fog.color.setHex(sky);
+      fog.near = race ? 1150 : 900;
+      fog.far = race ? 3400 : 2200;
     }
     if (map === 'winter') this.winter?.update(dt, radius, preview);
     else if (map === 'salina') this.salina?.update(dt, radius, preview);
+    else if (isRaceMap(map)) this.transfagarasan?.update(dt, roundTick);
     else this.arena.update(dt, radius, preview);
   }
 
   /** The shadow camera covers the whole floor of the shown map. */
   private fitShadow(map: ArenaMap): void {
     const r = toWorld(mapRadius(map)) + 40;
-    const size = map === 'winter' ? 2048 : 1024;
+    const big = map === 'winter' || isRaceMap(map);
+    const size = big ? 2048 : 1024;
     this.sun.shadow.mapSize.set(size, size);
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
-    Object.assign(this.sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 100, far: map === 'winter' ? 1500 : 900 });
+    Object.assign(this.sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 100, far: isRaceMap(map) ? 1900 : big ? 1500 : 900 });
     this.sun.shadow.camera.updateProjectionMatrix();
   }
 

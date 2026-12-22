@@ -186,7 +186,9 @@ export class MatchExperience {
             ? 'Poiana de Crăciun · zonele albastre alunecă'
             : state.arenaMap === 'salina' && state.round === 1
               ? '🧂 Salina Turda · stâlpii de sare aruncă ca la pinball, jeturile verzi accelerează!'
-              : '';
+              : state.arenaMap === 'transfagarasan' && state.round === 1
+                ? '🏔️ Transfăgărășan · cursă pe 3 ture, benzi turbo și power-up-uri! Loc 1 = +5!'
+                : '';
     const text = warning
       ? `Ringul se strânge în ${Math.ceil(remaining / TICK_RATE)}…`
       : playing && state.roundTick <= COUNTDOWN_TICKS
@@ -256,6 +258,16 @@ export class MatchExperience {
         const by = state.players[e.byId];
         if (victim && by) {
           this.announce(`🥃 ${victim.name} a gustat țuica lui ${by.name} și vede dublu!`, 'comedy');
+        }
+      } else if (e.type === 'lap') {
+        const p = state.players[e.playerId];
+        if (p && e.lap === e.totalLaps) {
+          this.announce(`🔥 ULTIMA TURĂ pentru ${p.name}!`, 'streak');
+        }
+      } else if (e.type === 'finish') {
+        const p = state.players[e.playerId];
+        if (p && e.place === 1) {
+          this.announce(`🏁 ${p.name} a trecut primul linia de sosire! (+5)`, 'domination');
         }
       } else if (e.type === 'saved') {
         const p = state.players[e.playerId];

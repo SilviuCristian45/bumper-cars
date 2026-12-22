@@ -51,6 +51,11 @@ export const PlayerSchema = schema(
     outReason: t.string(),
     outBy: t.string(),
     rematchReady: t.boolean(),
+    raceLap: t.uint8(),
+    raceCheck: t.uint8(),
+    raceProgress: t.uint16(),
+    racePlace: t.uint8(),
+    raceFinishTick: t.uint32(),
   },
   'Player',
 );

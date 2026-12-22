@@ -15,6 +15,7 @@ import {
   applyGameTuning,
   countdownSeconds,
   carRadius,
+  isRaceMap,
   shrinkPreviewRadius,
   fightTicks,
   type GameEvent,
@@ -32,6 +33,7 @@ import type { GameTransport } from '../net/GameTransport';
 import type { RenderView } from '../net/view';
 import { Arena } from '../render/Arena';
 import { SalinaArena } from '../render/SalinaArena';
+import { TransfagarasanArena } from '../render/TransfagarasanArena';
 import { WinterArena } from '../render/WinterArena';
 import { CarView } from '../render/CarView';
 import { playSfx, type SfxName } from '../audio/sfx';
@@ -78,11 +80,12 @@ export class GameScene extends Phaser.Scene {
   private debug?: DebugOverlay;
   private tune?: TunePanel;
   private unsubscribe?: () => void;
-  private arena!: Arena | WinterArena | SalinaArena;
+  private arena!: Arena | WinterArena | SalinaArena | TransfagarasanArena;
   private powerups!: PowerupLayer;
   private hud!: Hud;
-  /** Winter: the world is drawn zoomed out by the main camera, the HUD by this unzoomed one. */
+  /** Winter / Race: the world is drawn by the main camera (zoomed or car-following), the HUD by this unzoomed one. */
   private hudCam?: Phaser.Cameras.Scene2D.Camera;
+  private raceCamera = false;
   private readonly camSorted = new WeakSet<object>();
   private readonly forceHud = new Set<Phaser.GameObjects.GameObject>();
   private connection!: ConnectionBanner;
@@ -123,6 +126,7 @@ export class GameScene extends Phaser.Scene {
     this.confirm = undefined;
     this.confirmPaused = false;
     this.hudCam = undefined;
+    this.raceCamera = false;
     this.forceHud.clear();
   }
 
@@ -137,8 +141,15 @@ export class GameScene extends Phaser.Scene {
     const map = this.transport.getState().arenaMap;
     const winter = map === 'winter';
     const salina = map === 'salina';
-    this.cameras.main.setBackgroundColor(winter ? '#10263a' : salina ? '#09131c' : '#120a24');
-    this.arena = winter ? new WinterArena(this) : salina ? new SalinaArena(this) : new Arena(this);
+    const race = isRaceMap(map);
+    this.cameras.main.setBackgroundColor(winter ? '#10263a' : salina ? '#09131c' : race ? '#070d1f' : '#120a24');
+    this.arena = winter
+      ? new WinterArena(this)
+      : salina
+        ? new SalinaArena(this)
+        : race
+          ? new TransfagarasanArena(this)
+          : new Arena(this);
     this.powerups = new PowerupLayer(this);
     const leftHanded = isTouch && getSetting('leftHanded');
     this.hud = new Hud(this, leftHanded);
@@ -149,6 +160,7 @@ export class GameScene extends Phaser.Scene {
     this.watchedCar = this.add.graphics().setDepth(DEPTH.fx);
     this.createButtons(leftHanded);
     if (winter) this.setupWinterCameras();
+    else if (race) this.setupRaceCameras();
     this.connection = new ConnectionBanner(sceneLifetime(this), (message) => {
       const data: MenuSceneData = { message };
       this.scene.start('menu', data);
@@ -225,6 +237,16 @@ export class GameScene extends Phaser.Scene {
     this.arena.update(time, this.view.ringRadius / FP, shrinkPreviewRadius(state) / FP);
     this.powerups.update(state, time);
     this.syncCars(state, time);
+    if (this.raceCamera) {
+      const focus = this.screenPos(watched ?? this.transport.playerId);
+      if (focus) {
+        const cam = this.cameras.main;
+        const targetX = focus.x - cam.width / 2;
+        const targetY = focus.y - cam.height / 2;
+        cam.scrollX += (targetX - cam.scrollX) * 0.16;
+        cam.scrollY += (targetY - cam.scrollY) * 0.16;
+      }
+    }
     this.watchedCar.clear();
     const target = watched ? state.players[watched] : undefined;
     const pos = target ? this.screenPos(target.id) : undefined;
@@ -306,6 +328,21 @@ export class GameScene extends Phaser.Scene {
         if (e.playerId === meId) vibrate(70);
       } else if (e.type === 'spring') {
         playSfx('boing', e.playerId === meId ? 1 : 0.7);
+      } else if (e.type === 'wallBump') {
+        const strength = Math.min(1, e.force / 1800);
+        bumpSparks(this, toScreenX(e.x), toScreenY(e.y), strength * 0.7);
+        playSfx('bonk', (e.playerId === meId ? 0.38 : 0.18) + 0.2 * strength);
+        if (e.playerId === meId) vibrate(Math.min(40, 12 + 22 * strength));
+      } else if (e.type === 'lap') {
+        if (e.playerId === meId) {
+          this.shout(e.playerId, e.lap === e.totalLaps ? '🔥 ULTIMA TURĂ!' : `🏁 TURA ${e.lap}/${e.totalLaps}`, '#ffd166');
+          playSfx(e.lap === e.totalLaps ? 'ring' : 'start', 0.85);
+          vibrate(45);
+        }
+      } else if (e.type === 'finish') {
+        this.shout(e.playerId, e.place === 1 ? '🏆 LOCUL 1!' : `🏁 LOCUL ${e.place}`, '#7cf29a');
+        playSfx(e.place === 1 ? 'runda' : 'start', e.playerId === meId ? 1 : 0.45);
+        if (e.playerId === meId) vibrate(80);
       } else if (e.type === 'effectEnd') {
         if (e.kind === PU_SODA) {
           this.shout(e.playerId, 'RÂÂÂG!', '#7af0bf');
@@ -404,6 +441,23 @@ export class GameScene extends Phaser.Scene {
     this.sortForCameras();
   }
 
+  /** Transfăgărășan racing: follow the player's car smoothly across the mountain circuit, keep HUD sharp. */
+  private setupRaceCameras(): void {
+    this.raceCamera = true;
+    const main = this.cameras.main;
+    const left = ARENA_CX - GAME_H / 2;
+    main.setViewport(left, 0, GAME_H, GAME_H);
+    main.setZoom(0.88);
+    main.centerOn(ARENA_CX - 140, ARENA_CY + 500);
+    this.hudCam = this.cameras.add(0, 0, GAME_W, GAME_H);
+    for (const [x, w] of [[0, left], [left + GAME_H, GAME_W - left - GAME_H]] as const) {
+      if (w <= 0) continue;
+      const strip = this.add.rectangle(x, 0, w, GAME_H, 0x070d1f).setOrigin(0, 0).setDepth(DEPTH.hud - 1);
+      this.forceHud.add(strip);
+    }
+    this.sortForCameras();
+  }
+
   /** Every object is drawn by exactly one camera: the HUD layers by the plain one, the rest zoomed. */
   private sortForCameras(): void {
     const hudCam = this.hudCam;
@@ -471,11 +525,16 @@ export class GameScene extends Phaser.Scene {
     let text = '';
     // The end of the match has its own screen (syncPodium).
     if (state.phase === 'intermission') {
+      const race = isRaceMap(state.arenaMap);
       const result =
         state.roundOutcome === 'win'
           ? state.roundWinner === this.transport.playerId
-            ? 'Ai câștigat runda! (+3)'
-            : `${name(state.roundWinner)} câștigă runda! (+3)`
+            ? race
+              ? '🏆 Ai câștigat cursa! (+5)'
+              : 'Ai câștigat runda! (+3)'
+            : race
+              ? `🏆 ${name(state.roundWinner)} câștigă cursa! (+5)`
+              : `${name(state.roundWinner)} câștigă runda! (+3)`
           : state.roundOutcome === 'draw'
             ? 'Egal! Ultimii au ieșit deodată.'
             : 'Timpul a expirat! Nimeni nu ia +3.';

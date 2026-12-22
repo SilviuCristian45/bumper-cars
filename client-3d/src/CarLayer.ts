@@ -89,6 +89,11 @@ export class CarLayer {
         this.sparks.burst(toWorld(e.x), 14, toWorld(e.y), Math.round((reduced ? 4 : 6) + strength * extra), 60 + strength * 160);
         const mine = e.a === this.meId || e.b === this.meId;
         if (!reduced && strength > 0.35 && state.players[this.meId]) this.shake = Math.max(this.shake, mine ? strength : strength * 0.4);
+      } else if (e.type === 'wallBump') {
+        const strength = Math.min(1, e.force / 1800);
+        this.cars.get(e.playerId)?.bump(strength * 0.45);
+        this.sparks.burst(toWorld(e.x), 12, toWorld(e.y), reduced ? 4 : Math.round(6 + strength * 10), 50 + strength * 110);
+        if (!reduced && e.playerId === this.meId && strength > 0.45) this.shake = Math.max(this.shake, strength * 0.45);
       } else if (e.type === 'taunt') {
         const car = this.cars.get(e.playerId);
         if (!car) continue;

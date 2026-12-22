@@ -30,13 +30,15 @@ import {
   PU_WINTER_BELL,
   PU_WINTER_CHAINS,
   PU_WINTER_COOKIE,
+  RACE_POWERUP_KINDS,
   SLIDE_TICKS,
   TICK_RATE,
   WINTER_POWERUP_KINDS,
 } from './constants';
-import { arenaLimit, nearSalinaPillar, outsideArena } from './arenaMap';
+import { arenaLimit, isRaceMap, nearSalinaPillar, outsideArena } from './arenaMap';
 import { ANGLE_STEPS, icos, idiv, isin, isqrt, TRIG_ONE } from './fixed';
 import { carRadius, isGhost, markHit, massOf } from './physics';
+import { RACE_POWERUP_SPOTS } from './raceTrack';
 import { roundPowerupFrequency, roundPowerups } from './roundRules';
 import { nextInt } from './rng';
 import { TUNING } from './tuning';
@@ -69,9 +71,9 @@ function setPowerup(state: GameState, i: number, slot: PowerupSlot): void {
   s[`pu${i}Ticks`] = slot.ticks;
 }
 
-/** Power-ups allowed on the ring at once: the big winter clearing holds more. */
+/** Power-ups allowed on the ring at once: the big winter clearing and race circuit hold more. */
 export function powerupSlots(state: Readonly<GameState>): number {
-  return state.arenaMap === 'winter' ? POWERUP_SLOTS : CLASSIC_POWERUP_SLOTS;
+  return state.arenaMap === 'winter' || isRaceMap(state.arenaMap) ? POWERUP_SLOTS : CLASSIC_POWERUP_SLOTS;
 }
 
 const EMPTY: PowerupSlot = { kind: PU_NONE, x: 0, y: 0, ticks: 0 };
@@ -89,8 +91,8 @@ export function livePowerups(state: Readonly<GameState>): (PowerupSlot & { slot:
 /** When power-ups appear at the state's frequency level (the default level for anything out of range). */
 export function powerupTiming(state: Readonly<GameState>): PowerupTiming {
   const base = POWERUP_TIMINGS[roundPowerupFrequency(state)] ?? POWERUP_TIMINGS[DEFAULT_POWERUP_FREQ]!;
-  if (state.arenaMap !== 'winter') return base;
-  // A bigger floor: items show up sooner and more often.
+  if (state.arenaMap !== 'winter' && !isRaceMap(state.arenaMap)) return base;
+  // A bigger floor or race track: items show up sooner and more often.
   return { first: idiv(base.first * 3, 5), minGap: idiv(base.minGap * 3, 5), maxGap: idiv(base.maxGap * 3, 5) };
 }
 
@@ -225,9 +227,25 @@ function spawn(state: GameState, players: PlayerState[], events: GameEvent[]): b
   let free = -1;
   for (let i = 0; i < powerupSlots(state) && free < 0; i++) if (powerupAt(state, i).kind === PU_NONE) free = i;
   if (free < 0) return false;
+  const others = livePowerups(state);
+  if (isRaceMap(state.arenaMap)) {
+    const startIdx = nextInt(state, RACE_POWERUP_SPOTS.length);
+    for (let attempt = 0; attempt < RACE_POWERUP_SPOTS.length; attempt++) {
+      const spot = RACE_POWERUP_SPOTS[(startIdx + attempt) % RACE_POWERUP_SPOTS.length]!;
+      const x = spot.x * 256;
+      const y = spot.y * 256;
+      const nearCar = players.some((p) => p.alive && dist2(p.x, p.y, x, y) < POWERUP_CAR_CLEARANCE * POWERUP_CAR_CLEARANCE);
+      const nearItem = others.some((o) => dist2(o.x, o.y, x, y) < POWERUP_SPACING * POWERUP_SPACING);
+      if (nearCar || nearItem) continue;
+      const kind = RACE_POWERUP_KINDS[nextInt(state, RACE_POWERUP_KINDS.length)]!;
+      setPowerup(state, free, { kind, x, y, ticks: POWERUP_LIFETIME_TICKS * 2 });
+      events.push({ type: 'powerupSpawn', kind, x, y });
+      return true;
+    }
+    return false;
+  }
   const maxR = state.ringRadius - POWERUP_EDGE_MARGIN;
   if (maxR <= 0) return false;
-  const others = livePowerups(state);
   for (let attempt = 0; attempt < POWERUP_SPAWN_TRIES; attempt++) {
     const angle = nextInt(state, ANGLE_STEPS);
     // The square root of a uniform draw spreads them evenly over the disc's area.

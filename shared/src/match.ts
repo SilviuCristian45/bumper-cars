@@ -17,7 +17,8 @@ import {
   SPAWN_RADIUS,
 } from './constants';
 import { ANGLE_STEPS, icos, idiv, isin, TRIG_ONE, wrapAngle } from './fixed';
-import { ARENA_MAPS, arenaLimit, mapRadius, mapScale, type ArenaMap } from './arenaMap';
+import { ARENA_MAPS, arenaLimit, isRaceMap, mapRadius, mapScale, type ArenaMap } from './arenaMap';
+import { computeLapProgress, nearestTrackPoint, RACE_GRID_SPOTS } from './raceTrack';
 import { clearPowerups } from './powerups';
 import { nextInt, seedFrom } from './rng';
 import type { GameEvent, GameState, PlayerState } from './types';
@@ -169,6 +170,11 @@ export function addPlayer(state: GameState, id: string, name: string, isBot = fa
     outReason: '',
     outBy: '',
     rematchReady: false,
+    raceLap: 0,
+    raceCheck: 0,
+    raceProgress: 0,
+    racePlace: 0,
+    raceFinishTick: 0,
   };
   state.players[id] = player;
   if (!state.hostId && !isBot) state.hostId = id;
@@ -370,16 +376,38 @@ export function startRound(state: GameState): void {
   state.ringRadius = mapRadius(state.arenaMap);
   clearPowerups(state);
   const racers = sortedPlayers(state).filter((p) => !p.left);
-  const offset = nextInt(state, ANGLE_STEPS);
-  racers.forEach((p, i) => {
-    const angle = wrapAngle(offset + idiv(i * ANGLE_STEPS, racers.length));
-    const x = icos(angle);
-    const y = isin(angle);
-    const radius = Math.min(idiv(SPAWN_RADIUS * Math.round(mapScale(state.arenaMap) * 100), 100), arenaLimit(x, y, state.ringRadius, state.arenaMap) - 2 * CAR_RADIUS);
-    p.x = idiv(radius * x, TRIG_ONE);
-    p.y = idiv(radius * y, TRIG_ONE);
-    p.heading = wrapAngle(angle + ANGLE_STEPS / 2);
-  });
+  const race = isRaceMap(state.arenaMap);
+  if (race) {
+    // Round 1: seeded shuffle; rounds 2+: reverse standings order (trailing drivers start near pole!).
+    const gridOrder = [...racers];
+    if (state.round <= 1) {
+      for (let i = gridOrder.length - 1; i > 0; i--) {
+        const j = nextInt(state, i + 1);
+        const tmp = gridOrder[i]!;
+        gridOrder[i] = gridOrder[j]!;
+        gridOrder[j] = tmp;
+      }
+    } else {
+      gridOrder.sort((a, b) => a.points - b.points || a.wins - b.wins || a.slot - b.slot);
+    }
+    gridOrder.forEach((p, i) => {
+      const spot = RACE_GRID_SPOTS[i % RACE_GRID_SPOTS.length]!;
+      p.x = spot.x * 256;
+      p.y = spot.y * 256;
+      p.heading = spot.heading;
+    });
+  } else {
+    const offset = nextInt(state, ANGLE_STEPS);
+    racers.forEach((p, i) => {
+      const angle = wrapAngle(offset + idiv(i * ANGLE_STEPS, racers.length));
+      const x = icos(angle);
+      const y = isin(angle);
+      const radius = Math.min(idiv(SPAWN_RADIUS * Math.round(mapScale(state.arenaMap) * 100), 100), arenaLimit(x, y, state.ringRadius, state.arenaMap) - 2 * CAR_RADIUS);
+      p.x = idiv(radius * x, TRIG_ONE);
+      p.y = idiv(radius * y, TRIG_ONE);
+      p.heading = wrapAngle(angle + ANGLE_STEPS / 2);
+    });
+  }
   for (const p of sortedPlayers(state)) {
     p.alive = !p.left;
     p.vx = 0;
@@ -401,11 +429,28 @@ export function startRound(state: GameState): void {
     p.oilTicks = 0;
     p.sizePct = 100;
     p.ghostFade = 0;
+    if (race && !p.left) {
+      p.raceLap = 1;
+      p.raceCheck = 0;
+      p.raceProgress = computeLapProgress(0, nearestTrackPoint(p.x, p.y).rawProgress);
+      p.racePlace = 0;
+      p.raceFinishTick = 0;
+    } else {
+      p.raceLap = 0;
+      p.raceCheck = 0;
+      p.raceProgress = 0;
+      p.racePlace = 0;
+      p.raceFinishTick = 0;
+    }
   }
 }
 
-/** Mid-round with no human left on the ring but bots still fighting; the round can be fast-forwarded. */
+/** Mid-round with no human left on the ring (or still racing) while bots continue; the round can be fast-forwarded. */
 export function onlyBotsAlive(state: GameState): boolean {
+  if (isRaceMap(state.arenaMap)) {
+    const unfinished = Object.values(state.players).filter((p) => p.alive && !p.left && p.racePlace === 0);
+    return state.phase === 'playing' && unfinished.length > 0 && unfinished.every((p) => p.isBot);
+  }
   const alive = Object.values(state.players).filter((p) => p.alive);
   return state.phase === 'playing' && alive.length > 0 && alive.every((p) => p.isBot);
 }

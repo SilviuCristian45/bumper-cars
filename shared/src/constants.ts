@@ -127,6 +127,7 @@ export const PU_WINTER_BELL = 11;
 export const PU_WINTER_COOKIE = 12;
 export const POWERUP_KINDS: readonly number[] = [PU_HORN, PU_MICI, PU_LIFEBUOY, PU_OIL, PU_TUICA, PU_SPRINGS, PU_SODA, PU_PROTEIN, PU_GHOST];
 export const WINTER_POWERUP_KINDS: readonly number[] = [PU_WINTER_CHAINS, PU_WINTER_BELL, PU_WINTER_COOKIE, PU_LIFEBUOY, PU_SPRINGS, PU_GHOST];
+export const RACE_POWERUP_KINDS: readonly number[] = [PU_SODA, PU_OIL, PU_HORN, PU_TUICA, PU_SPRINGS, PU_GHOST, PU_WINTER_BELL];
 /** Power-ups lying on the ring at once (state slots pu0*, pu1*). */
 export const POWERUP_SLOTS = 4;
 /** ...of which the classic arena uses the first two. */

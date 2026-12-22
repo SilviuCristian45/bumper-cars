@@ -11,7 +11,9 @@ import {
   POINTS_SELF_OUT,
   POWERUP_FREQ_MAX,
   POWERUP_FREQ_MIN,
+  RACE_PLACE_POINTS,
   ROUND_OPTIONS,
+  isRaceMap,
   sortedPlayers,
   type ArenaMap,
   type GameState,
@@ -45,7 +47,7 @@ interface PlayerRow {
 const COPIED_MS = 1500;
 /** Phones share the invite through the system sheet (WhatsApp...); desktops copy the link. */
 const SHARE_LABEL = isTouch ? '📤 Trimite invitația' : '🔗 Copiază link';
-const ARENA_ICONS: Record<ArenaMap, string> = { classic: '🎡', winter: '❄️', salina: '🧂' };
+const ARENA_ICONS: Record<ArenaMap, string> = { classic: '🎡', winter: '❄️', salina: '🧂', transfagarasan: '🏔️' };
 
 interface ModePreset {
   id: string;
@@ -63,7 +65,8 @@ const MODE_PRESETS: readonly ModePreset[] = [
 ];
 
 const LOBBY_TIPS: readonly string[] = [
-  '🧂 Încearcă noua hartă Salina Turda: stâlpii de sare te aruncă ca la pinball, iar jeturile verzi te accelerează!',
+  '🏔️ NOU! Încearcă Transfăgărășan (Racing Mode): 3 ture pe circuit montan nocturn cu benzi turbo și power-up-uri!',
+  '🧂 Încearcă harta Salina Turda: stâlpii de sare te aruncă ca la pinball, iar jeturile verzi te accelerează!',
   '💨 Apasă T (sau 1) în timpul meciului ca să împutești situația cu un pârț!',
   '🎅 În modul 3D îi poți alege ca șoferi pe Moș Crăciun și Frosty!',
   '👑 Scoate 3 rivali la rând și toată arena află că ai apucături de dominatoare!',
@@ -100,6 +103,8 @@ export class LobbyScreen {
   private hint!: HTMLElement;
   private countText!: HTMLElement;
   private spectatorBadge!: HTMLElement;
+  private scoringChips!: HTMLElement;
+  private lastScoringRace: boolean | null = null;
   private readonly banner: ConnectionBanner;
 
   constructor(
@@ -221,15 +226,8 @@ export class LobbyScreen {
       this.rows.push(entry);
     }
 
-    const scoringChips = el(
-      'div',
-      { class: 'rules-chips', attrs: { title: 'Punctul de scos e al celui care l-a lovit ultimul (în 3 secunde).' } },
-      [
-        el('span', { class: 'rule-chip chip-win', text: `🏆 Ultimul +${POINTS_ROUND_WIN}` }),
-        el('span', { class: 'rule-chip chip-ko', text: `💥 Scos +${POINTS_KNOCKOUT}` }),
-        el('span', { class: 'rule-chip chip-self', text: `💨 Singur ${POINTS_SELF_OUT}` }),
-      ],
-    );
+    this.scoringChips = el('div', { class: 'rules-chips' });
+    this.syncScoringChips(false);
 
     const picker = this.host.driverPicker?.(this.transport) ?? null;
 
@@ -240,7 +238,7 @@ export class LobbyScreen {
       ]),
       list,
       picker,
-      scoringChips,
+      this.scoringChips,
     ]);
   }
 
@@ -398,6 +396,7 @@ export class LobbyScreen {
       btn.setAttribute('aria-pressed', String(active));
       btn.disabled = !isHost && !active;
     });
+    this.syncScoringChips(isRaceMap(state.arenaMap));
 
     if (this.specialRoundsButton && this.specialRoundsHint) {
       const on = state.specialRounds;
@@ -454,6 +453,26 @@ export class LobbyScreen {
     else if (!isHost) setText(this.hint, 'Așteaptă ca hostul să pornească meciul.');
     else if (players.length < MIN_PLAYERS_TO_START) setText(this.hint, `Adaugă cel puțin un bot (+ Bot) sau așteaptă un prieten.`);
     else setText(this.hint, '');
+  }
+
+  private syncScoringChips(race: boolean): void {
+    if (this.lastScoringRace === race) return;
+    this.lastScoringRace = race;
+    if (race) {
+      this.scoringChips.title = 'Cursă pe 3 ture cu checkpoint-uri, benzi turbo și power-up-uri.';
+      this.scoringChips.replaceChildren(
+        el('span', { class: 'rule-chip chip-win', text: `🥇 Loc 1 +${RACE_PLACE_POINTS[0]}` }),
+        el('span', { class: 'rule-chip chip-ko', text: `🥈 Loc 2 +${RACE_PLACE_POINTS[1]}` }),
+        el('span', { class: 'rule-chip chip-self', text: `🥉 Loc 3 +${RACE_PLACE_POINTS[2]} · Loc 4 +${RACE_PLACE_POINTS[3]}` }),
+      );
+    } else {
+      this.scoringChips.title = 'Punctul de scos e al celui care l-a lovit ultimul (în 3 secunde).';
+      this.scoringChips.replaceChildren(
+        el('span', { class: 'rule-chip chip-win', text: `🏆 Ultimul +${POINTS_ROUND_WIN}` }),
+        el('span', { class: 'rule-chip chip-ko', text: `💥 Scos +${POINTS_KNOCKOUT}` }),
+        el('span', { class: 'rule-chip chip-self', text: `💨 Singur ${POINTS_SELF_OUT}` }),
+      );
+    }
   }
 
   private syncLevelTag(tag: HTMLButtonElement, botLevel: number, isHost: boolean): void {

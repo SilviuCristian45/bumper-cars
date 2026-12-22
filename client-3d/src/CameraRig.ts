@@ -38,7 +38,7 @@ export class CameraRig {
   private readonly dir = new THREE.Vector3();
 
   constructor(aspect: number) {
-    this.camera = new THREE.PerspectiveCamera(45, aspect, 5, 4000);
+    this.camera = new THREE.PerspectiveCamera(45, aspect, 5, 5500);
   }
 
   toggle(): void {
@@ -73,19 +73,20 @@ export class CameraRig {
     this.snapped = false;
   }
 
-  /** Behind the menus: circles the ring slowly, a little higher than in the game. */
-  orbit(dt: number): void {
+  /** Behind the menus: circles the ring (or full race circuit) slowly, a little higher than in the game. */
+  orbit(dt: number, race = false): void {
     this.orbitAngle += ORBIT_SPEED * dt;
-    const dist = 900;
-    this.camera.position.set(Math.sin(this.orbitAngle) * dist, 520, Math.cos(this.orbitAngle) * dist);
+    const dist = race ? 1480 : 900;
+    this.camera.position.set(Math.sin(this.orbitAngle) * dist, race ? 760 : 520, Math.cos(this.orbitAngle) * dist);
     this.camera.lookAt(0, -40, 0);
     this.snapped = false;
   }
 
   /** car: the own car's position and yaw, or null (out, or watching). */
-  update(dt: number, car: { x: number; z: number; yaw: number } | null): void {
+  update(dt: number, car: { x: number; z: number; yaw: number } | null, race = false): void {
     this.time += dt;
-    const k = this.snapped ? ease(this.mode === 'chase' ? 7 : 3, dt) : 1;
+    const rate = this.mode === 'chase' ? (race ? 9 : 7) : race ? 5 : 3;
+    const k = this.snapped ? ease(rate, dt) : 1;
     this.snapped = true;
     const cam = this.camera;
 
@@ -94,18 +95,22 @@ export class CameraRig {
       const fx = Math.cos(this.yaw);
       const fz = -Math.sin(this.yaw);
       this.target.lerp(this.goal.set(car.x, 0, car.z), k);
-      cam.position.set(this.target.x - fx * CHASE_BACK, CHASE_UP, this.target.z - fz * CHASE_BACK);
-      this.look.set(this.target.x + fx * CHASE_AHEAD, 8, this.target.z + fz * CHASE_AHEAD);
+      const back = race ? 158 : CHASE_BACK;
+      const up = race ? 86 : CHASE_UP;
+      const ahead = race ? 168 : CHASE_AHEAD;
+      cam.position.set(this.target.x - fx * back, up, this.target.z - fz * back);
+      this.look.set(this.target.x + fx * ahead, 8, this.target.z + fz * ahead);
     } else {
       // Far enough to keep VIEW_HALF_WIDTH of floor across the screen (more in portrait), never so close
       // that the ring feels cramped.
       const hfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect);
-      const dist = Math.min(1400, Math.max(720, VIEW_HALF_WIDTH / Math.tan(hfov / 2)));
-      const tx = car ? car.x * FOLLOW : 0;
-      const tz = car ? car.z * FOLLOW : 0;
+      const dist = Math.min(1400, Math.max(race ? 680 : 720, VIEW_HALF_WIDTH / Math.tan(hfov / 2)));
+      const follow = race ? 1 : FOLLOW;
+      const tx = car ? car.x * follow : 0;
+      const tz = car ? car.z * follow : 0;
       this.target.lerp(this.goal.set(tx, 0, tz), k);
-      // Tilted camera: no turning; the near edge of the ring stays in view.
-      this.target.z = Math.min(this.target.z, R * 0.5);
+      // Tilted camera: no turning; on circular arenas the near edge of the ring stays in view.
+      if (!race) this.target.z = Math.min(this.target.z, R * 0.5);
       cam.position.set(this.target.x, Math.sin(TILT) * dist, this.target.z + Math.cos(TILT) * dist);
       this.look.copy(this.target);
       this.yaw = car ? car.yaw : this.yaw;

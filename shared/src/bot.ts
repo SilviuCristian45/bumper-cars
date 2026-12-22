@@ -17,7 +17,8 @@ import { angleDiff, clamp, hash32, iatan2, icos, idiv, isin, isqrt, percent, TRI
 import { sortedPlayers } from './match';
 import { carRadius, forwardSpeed, isGhost } from './physics';
 import { livePowerups, type PowerupSlot } from './powerups';
-import { arenaLimit } from './arenaMap';
+import { arenaLimit, isRaceMap } from './arenaMap';
+import { nearestTrackPoint, RACE_BOOST_PADS, segmentHeading, trackLookahead } from './raceTrack';
 import { countdownSeconds } from './sim';
 import { TUNING } from './tuning';
 import type { CarInput, GameState, PlayerState } from './types';
@@ -147,6 +148,9 @@ export function botThink(state: GameState, id: string): BotThought | null {
   const idle: CarInput = { seq: 0, steer: 0, throttle: 0, boost: false };
   if (countdownSeconds(state.roundTick) > 0) {
     return { input: idle, intent: 'wait', targetX: me.x, targetY: me.y, victimId: '' };
+  }
+  if (isRaceMap(state.arenaMap)) {
+    return botThinkRace(state, me, params, decision, roll);
   }
 
   const ring = arenaLimit(me.x, me.y, state.ringRadius, state.arenaMap);
@@ -315,6 +319,106 @@ function nearGiant(state: GameState, me: PlayerState): PlayerState | undefined {
     }
   }
   return best;
+}
+
+/** Racing bot AI for Transfăgărășan: follows circuit lookahead, grabs items/turbo pads, modulates speed in hairpins. */
+function botThinkRace(
+  state: GameState,
+  me: PlayerState,
+  params: BotParams,
+  decision: number,
+  roll: (salt: number) => number,
+): BotThought {
+  const proj = nearestTrackPoint(me.x, me.y);
+  // Already finished: cruise peacefully along the road.
+  if (me.racePlace > 0) {
+    const wp = trackLookahead(proj.segIdx, 2);
+    const err = angleDiff(me.heading, wp.heading);
+    return {
+      input: { seq: 0, steer: clamp(idiv(err * INPUT_MAX, FULL_STEER_ERROR), -INPUT_MAX, INPUT_MAX), throttle: 40, boost: false },
+      intent: 'cruise',
+      targetX: wp.x,
+      targetY: wp.y,
+      victimId: '',
+    };
+  }
+
+  // Spread bots across subtle lanes (-22..+22 px) so they battle side by side instead of single-file.
+  const lanePx = ((me.slot % 3) - 1) * 20;
+  const lookAheadSegs = params.smart ? 2 : 2;
+  const wp = trackLookahead(proj.segIdx, lookAheadSegs, lanePx);
+  let tx = wp.x;
+  let ty = wp.y;
+  let intent: BotIntent = 'cruise';
+
+  // Opportunistic power-up grab if it lies closely ahead on the road.
+  if (roll(4) < params.pickupChance) {
+    let bestD = Math.min(params.pickupRange, 220 * FP);
+    for (const item of livePowerups(state)) {
+      const dx = item.x - me.x;
+      const dy = item.y - me.y;
+      const d = isqrt(dx * dx + dy * dy);
+      if (d >= bestD) continue;
+      const dir = iatan2(dy, dx);
+      if (Math.abs(angleDiff(proj.heading, dir)) > 110) continue;
+      bestD = d;
+      tx = item.x;
+      ty = item.y;
+      intent = 'fetch';
+    }
+  }
+
+  // Medium & Hard bots aim for nearby upcoming turbo boost pads.
+  if (intent === 'cruise' && (params.smart || params.sodaCareful)) {
+    let bestD = 210 * FP;
+    for (const pad of RACE_BOOST_PADS) {
+      const px = pad.x * FP;
+      const py = pad.y * FP;
+      const dx = px - me.x;
+      const dy = py - me.y;
+      const d = isqrt(dx * dx + dy * dy);
+      if (d >= bestD) continue;
+      const dir = iatan2(dy, dx);
+      if (Math.abs(angleDiff(proj.heading, dir)) > 95) continue;
+      bestD = d;
+      tx = px;
+      ty = py;
+    }
+  }
+
+  const noise = params.aimNoise > 0 ? (hash32(state.rng, decision, me.slot, 7) % (2 * params.aimNoise + 1)) - params.aimNoise : 0;
+  const desired = iatan2(ty - me.y, tx - me.x) + noise;
+  const err = angleDiff(me.heading, desired);
+  let steer = clamp(idiv(err * INPUT_MAX, FULL_STEER_ERROR), -INPUT_MAX, INPUT_MAX);
+  const absErr = Math.abs(err);
+
+  // Look 3 segments ahead for sharp hairpins so better bots carry clean cornering speed.
+  const futureHeading = segmentHeading(proj.segIdx + 3);
+  const turnSharpness = Math.abs(angleDiff(proj.heading, futureHeading));
+  let throttle = INPUT_MAX;
+  if (absErr > 220) throttle = 45;
+  else if (absErr > 130) throttle = 75;
+  else if (turnSharpness > 150 && (params.smart || params.sodaCareful)) throttle = 78;
+  // Easy bots drive slightly less aggressively overall so Greu > Mediu > Ușor holds in racing too.
+  if (!params.sodaCareful && !params.smart) throttle = idiv(throttle * 82, 100);
+  else if (!params.smart) throttle = idiv(throttle * 92, 100);
+
+  // Boost on straights when well aligned!
+  let boost = false;
+  if (me.boostCooldown === 0 && absErr <= params.boostAlign && turnSharpness < 95) {
+    boost = params.smart || roll(5) < params.aggression;
+  }
+
+  if (roll(2) < params.mistake) {
+    const kind = roll(3) % 3;
+    if (kind === 0) steer = idiv(steer, 2);
+    else if (kind === 1) throttle = 50;
+    else boost = false;
+  }
+
+  if (me.confusedTicks > 0 && params.smart) steer = -steer;
+
+  return { input: { seq: 0, steer, throttle, boost }, intent, targetX: tx, targetY: ty, victimId: '' };
 }
 
 /** What the game loop applies for a bot this tick: a new input on decision ticks, null in between. */

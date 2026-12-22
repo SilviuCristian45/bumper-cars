@@ -79,6 +79,12 @@ export interface PlayerState {
   outReason: OutReason;
   outBy: string;
   rematchReady: boolean;
+  // Racing mode (Transfăgărășan): all 0 on knockout arenas
+  raceLap: number; // 1..RACE_LAPS during a race
+  raceCheck: number; // highest ordered checkpoint sector passed this lap (0..RACE_CHECKPOINTS-1)
+  raceProgress: number; // monotonic lap progress (0..1149) for live standings
+  racePlace: number; // 0 while racing, 1..6 once finished
+  raceFinishTick: number; // fightTick when crossed finish line
 }
 
 export interface GameState {
@@ -150,4 +156,10 @@ export type GameEvent =
   /** A hit with Bară cu arcuri (x/y: contact point). */
   | { type: 'spring'; playerId: string; x: number; y: number }
   /** A lasting effect ran out (not when a new pick-up replaced it). */
-  | { type: 'effectEnd'; playerId: string; kind: number };
+  | { type: 'effectEnd'; playerId: string; kind: number }
+  /** Racing mode: car completed a lap and entered `lap` of `totalLaps`. */
+  | { type: 'lap'; playerId: string; lap: number; totalLaps: number }
+  /** Racing mode: car crossed the finish line of the final lap in `place` (1..6). */
+  | { type: 'finish'; playerId: string; place: number; ticks: number }
+  /** Racing mode: car bounced off a track guardrail. */
+  | { type: 'wallBump'; playerId: string; x: number; y: number; force: number };

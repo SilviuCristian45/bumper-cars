@@ -1,9 +1,14 @@
 import { FP, RING_RADIUS } from './constants';
 import { ANGLE_STEPS, icos, idiv, isin, isqrt, TRIG_ONE } from './fixed';
 
-export type ArenaMap = 'classic' | 'winter' | 'salina';
-export const ARENA_MAPS = ['classic', 'winter', 'salina'] as const;
+export type ArenaMap = 'classic' | 'winter' | 'salina' | 'transfagarasan';
+export const ARENA_MAPS = ['classic', 'winter', 'salina', 'transfagarasan'] as const;
 export const ARENA_RADIUS_PX = RING_RADIUS / FP;
+
+/** True when the map is a circuit racing mode (laps, checkpoints, guardrails) instead of ring knockout. */
+export function isRaceMap(map: ArenaMap): boolean {
+  return map === 'transfagarasan';
+}
 
 /** Salina Turda: 3 elastic salt crystal pillars arranged around the chamber (px). */
 export const SALINA_PILLAR_RADIUS_PX = 24;
@@ -59,6 +64,7 @@ export const WINTER_SCALE_PCT = 180;
 
 /** Ring radius at the start of a round, in simulation sub-units. */
 export function mapRadius(map: ArenaMap): number {
+  if (map === 'transfagarasan') return 960 * FP;
   return map === 'winter' ? idiv(RING_RADIUS * WINTER_SCALE_PCT, 100) : RING_RADIUS;
 }
 
@@ -121,6 +127,7 @@ export function arenaLimit(x: number, y: number, radius: number, map: ArenaMap):
 
 /** Exact edge check for the scaled polygon without an angle approximation. */
 export function outsideArena(x: number, y: number, radius: number, map: ArenaMap): boolean {
+  if (map === 'transfagarasan') return false;
   if (map !== 'winter') return x * x + y * y > radius * radius;
   const [area, direction] = winterEdge(x, y);
   return ARENA_RADIUS_PX * direction > radius * area;

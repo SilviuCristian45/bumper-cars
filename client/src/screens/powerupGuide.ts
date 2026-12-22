@@ -1,5 +1,5 @@
 import {
-  POWERUP_KINDS, WINTER_POWERUP_KINDS,
+  POWERUP_KINDS, RACE_POWERUP_KINDS, WINTER_POWERUP_KINDS,
   PU_GHOST, PU_HORN, PU_LIFEBUOY, PU_MICI, PU_OIL, PU_PROTEIN, PU_SODA, PU_SPRINGS, PU_TUICA,
   PU_WINTER_BELL, PU_WINTER_CHAINS, PU_WINTER_COOKIE,
   type ArenaMap,
@@ -13,6 +13,7 @@ export const ARENA_LABELS: Record<ArenaMap, string> = {
   classic: 'Bâlciul clasic',
   winter: 'Poiana de Crăciun',
   salina: 'Salina Turda',
+  transfagarasan: 'Transfăgărășan',
 };
 
 const descriptions: Record<number, string> = {
@@ -57,6 +58,10 @@ function createGuide(): HTMLDialogElement {
     el('section', {}, [
       el('h3', { text: `❄️ ${ARENA_LABELS.winter}` }),
       el('ul', {}, WINTER_POWERUP_KINDS.map(powerupRow)),
+    ]),
+    el('section', {}, [
+      el('h3', { text: `🏔️ ${ARENA_LABELS.transfagarasan} (Racing)` }),
+      el('ul', {}, RACE_POWERUP_KINDS.map(powerupRow)),
     ]),
   ];
   dialog.append(

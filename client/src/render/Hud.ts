@@ -3,8 +3,14 @@ import {
   BOOST_COOLDOWN_TICKS,
   COUNTDOWN_TICKS,
   PLAYER_COLORS,
+  RACE_LAPS,
   TICK_RATE,
   computeStandings,
+  fightTicks,
+  isRaceMap,
+  raceFinishDeadline,
+  raceOrder,
+  racePositionOf,
   ticksUntilShrink,
   secondsLeft,
   type GameState,
@@ -86,18 +92,37 @@ export class Hud {
   }
 
   update(state: Readonly<GameState>, meId: string): void {
-    this.round.setText(state.round > 0 ? `Runda ${state.round} / ${state.roundsTotal}` : '');
-    if (state.phase === 'playing' && state.roundTick > COUNTDOWN_TICKS) {
-      const s = secondsLeft(state.roundTick);
-      this.timer.setText(`Timp ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
-      const toShrink = Math.ceil(ticksUntilShrink(state) / TICK_RATE);
-      this.ring.setText(toShrink <= 0 ? 'Ringul se strânge!' : '');
+    const race = isRaceMap(state.arenaMap);
+    const me = state.players[meId];
+    if (race && state.round > 0) {
+      const totalRacers = Object.values(state.players).filter((p) => !p.left).length;
+      const pos = me ? racePositionOf(state, me.id) : 0;
+      const lap = me ? Math.min(RACE_LAPS, Math.max(1, me.raceLap)) : 1;
+      this.round.setText(`🏁 Loc ${pos || '-'}/${totalRacers} · Tura ${lap}/${RACE_LAPS}`);
+      if (state.phase === 'playing' && state.roundTick > COUNTDOWN_TICKS) {
+        const fight = fightTicks(state.roundTick);
+        const sec = Math.floor(fight / TICK_RATE);
+        this.timer.setText(`Timp ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} · R${state.round}/${state.roundsTotal}`);
+        const deadline = raceFinishDeadline(state);
+        this.ring.setText(deadline > 0 ? `Finish în ${Math.max(0, Math.ceil((deadline - fight) / TICK_RATE))}s!` : '');
+      } else {
+        this.timer.setText(`Runda ${state.round} / ${state.roundsTotal}`);
+        this.ring.setText('');
+      }
     } else {
-      this.timer.setText('');
-      this.ring.setText('');
+      this.round.setText(state.round > 0 ? `Runda ${state.round} / ${state.roundsTotal}` : '');
+      if (state.phase === 'playing' && state.roundTick > COUNTDOWN_TICKS) {
+        const s = secondsLeft(state.roundTick, state.arenaMap);
+        this.timer.setText(`Timp ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+        const toShrink = Math.ceil(ticksUntilShrink(state) / TICK_RATE);
+        this.ring.setText(toShrink <= 0 ? 'Ringul se strânge!' : '');
+      } else {
+        this.timer.setText('');
+        this.ring.setText('');
+      }
     }
 
-    const ids = computeStandings(state as GameState);
+    const ids = race && state.phase === 'playing' ? raceOrder(state).map((p) => p.id) : computeStandings(state as GameState);
     this.rows.forEach((row, i) => {
       const p = ids[i] !== undefined ? state.players[ids[i]!] : undefined;
       const visible = !!p;
@@ -107,14 +132,21 @@ export class Hud {
       if (!p) return;
       const dim = state.phase === 'playing' && !p.alive;
       row.icon.setTexture(TEX.car(p.slot)).setAlpha(dim ? 0.35 : 1);
+      const label =
+        race && state.phase === 'playing'
+          ? `${i + 1}. ${p.name}${!TOUCH_LAYOUT && p.id === meId ? ' (tu)' : ''}`
+          : TOUCH_LAYOUT
+            ? p.name
+            : `${p.name}${p.id === meId ? ' (tu)' : ''}${p.left ? ' · a plecat' : dim ? ' · afară' : ''}`;
       row.name
-        .setText(TOUCH_LAYOUT ? p.name : `${p.name}${p.id === meId ? ' (tu)' : ''}${p.left ? ' · a plecat' : dim ? ' · afară' : ''}`)
+        .setText(label)
         .setColor(p.id === meId ? '#ffe066' : hex(PLAYER_COLORS[p.slot]!))
         .setAlpha(dim ? 0.55 : 1);
-      row.points.setText(String(p.points)).setAlpha(dim ? 0.55 : 1);
+      row.points
+        .setText(race && state.phase === 'playing' ? (p.racePlace > 0 ? '🏁' : `T${Math.min(RACE_LAPS, Math.max(1, p.raceLap))}`) : String(p.points))
+        .setAlpha(dim ? 0.55 : 1);
     });
 
-    const me = state.players[meId];
     this.syncEffect(state.phase === 'playing' ? me : undefined);
     if (this.boostBar && this.boostLabel) {
       const g = this.boostBar;

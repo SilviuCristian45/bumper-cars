@@ -6,11 +6,15 @@ import {
   PLAYER_COLORS,
   POWERUP_BLINK_TICKS,
   PU_GHOST,
+  RACE_BOOST_PADS,
+  RACE_HALF_WIDTH,
+  RACE_TRACK_POINTS,
   SALINA_PILLAR_RADIUS,
   SALINA_PILLARS,
   SALINA_VENT_RADIUS,
   SALINA_VENTS,
   salinaPillarActive,
+  isRaceMap,
   mapRadius,
   TICK_RATE,
   TUNING,
@@ -96,41 +100,76 @@ export class Minimap {
     g.scale(scale, scale);
 
     const full = mapRadius(state.arenaMap);
-    g.fillStyle = 'rgba(70, 52, 96, 0.55)';
-    traceArena(g, full, state.arenaMap);
-    g.fill();
-    const ring = view.ringRadius;
-    const shrunk = ring < full - 1;
-    const winter = state.arenaMap === 'winter';
-    const salina = state.arenaMap === 'salina';
-    g.fillStyle = winter ? 'rgba(140, 213, 227, 0.64)' : salina ? 'rgba(72, 102, 118, 0.72)' : 'rgba(150, 140, 175, 0.5)';
-    traceArena(g, ring, state.arenaMap);
-    g.fill();
-    g.lineWidth = (shrunk ? 2 : 1.5) / scale;
-    g.strokeStyle = shrunk ? '#ff4d5e' : salina ? 'rgba(111, 230, 220, 0.85)' : 'rgba(255, 209, 102, 0.8)';
-    g.stroke();
-    if (winter) {
-      const s = ring / ARENA_RADIUS_PX;
-      g.fillStyle = '#427bb8';
-      for (const { x, y, rx, ry } of WINTER_ICE) {
+    const race = isRaceMap(state.arenaMap);
+    if (race) {
+      // Draw the Transfăgărășan mountain circuit ribbon, Start/Finish bar, and turbo pads.
+      g.beginPath();
+      RACE_TRACK_POINTS.forEach(([x, y], i) => {
+        if (i === 0) g.moveTo(x * FP, y * FP);
+        else g.lineTo(x * FP, y * FP);
+      });
+      g.closePath();
+      g.lineJoin = 'round';
+      g.lineCap = 'round';
+      g.lineWidth = RACE_HALF_WIDTH * 2.1;
+      g.strokeStyle = 'rgba(226, 232, 240, 0.45)';
+      g.stroke();
+      g.lineWidth = RACE_HALF_WIDTH * 1.75;
+      g.strokeStyle = '#2a3444';
+      g.stroke();
+
+      // Start/Finish bar at (0, 500)
+      g.strokeStyle = '#ffd166';
+      g.lineWidth = 18 * FP;
+      g.beginPath();
+      g.moveTo(0, (500 - 84) * FP);
+      g.lineTo(0, (500 + 84) * FP);
+      g.stroke();
+
+      // Turbo boost pads
+      g.fillStyle = '#38bdf8';
+      for (const pad of RACE_BOOST_PADS) {
         g.beginPath();
-        g.ellipse(x * s, y * s, rx * s, ry * s, 0, 0, Math.PI * 2);
+        g.arc(pad.x * FP, pad.y * FP, 30 * FP, 0, Math.PI * 2);
         g.fill();
       }
-    } else if (salina) {
-      g.fillStyle = 'rgba(22, 201, 189, 0.45)';
-      for (const v of SALINA_VENTS) {
-        if (Math.hypot(v.x * FP, v.y * FP) + SALINA_VENT_RADIUS > ring) continue;
-        g.beginPath();
-        g.arc(v.x * FP, v.y * FP, SALINA_VENT_RADIUS, 0, Math.PI * 2);
-        g.fill();
-      }
-      g.fillStyle = '#b4fff8';
-      for (const p of SALINA_PILLARS) {
-        if (!salinaPillarActive(p, ring)) continue;
-        g.beginPath();
-        g.arc(p.x * FP, p.y * FP, SALINA_PILLAR_RADIUS, 0, Math.PI * 2);
-        g.fill();
+    } else {
+      g.fillStyle = 'rgba(70, 52, 96, 0.55)';
+      traceArena(g, full, state.arenaMap);
+      g.fill();
+      const ring = view.ringRadius;
+      const shrunk = ring < full - 1;
+      const winter = state.arenaMap === 'winter';
+      const salina = state.arenaMap === 'salina';
+      g.fillStyle = winter ? 'rgba(140, 213, 227, 0.64)' : salina ? 'rgba(72, 102, 118, 0.72)' : 'rgba(150, 140, 175, 0.5)';
+      traceArena(g, ring, state.arenaMap);
+      g.fill();
+      g.lineWidth = (shrunk ? 2 : 1.5) / scale;
+      g.strokeStyle = shrunk ? '#ff4d5e' : salina ? 'rgba(111, 230, 220, 0.85)' : 'rgba(255, 209, 102, 0.8)';
+      g.stroke();
+      if (winter) {
+        const s = ring / ARENA_RADIUS_PX;
+        g.fillStyle = '#427bb8';
+        for (const { x, y, rx, ry } of WINTER_ICE) {
+          g.beginPath();
+          g.ellipse(x * s, y * s, rx * s, ry * s, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+      } else if (salina) {
+        g.fillStyle = 'rgba(22, 201, 189, 0.45)';
+        for (const v of SALINA_VENTS) {
+          if (Math.hypot(v.x * FP, v.y * FP) + SALINA_VENT_RADIUS > ring) continue;
+          g.beginPath();
+          g.arc(v.x * FP, v.y * FP, SALINA_VENT_RADIUS, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.fillStyle = '#b4fff8';
+        for (const p of SALINA_PILLARS) {
+          if (!salinaPillarActive(p, ring)) continue;
+          g.beginPath();
+          g.arc(p.x * FP, p.y * FP, SALINA_PILLAR_RADIUS, 0, Math.PI * 2);
+          g.fill();
+        }
       }
     }
 

@@ -61,6 +61,18 @@ export class MatchSounds {
         if (e.playerId === me) vibrate(70);
       } else if (e.type === 'spring') {
         at(toWorld(e.x), toWorld(e.y), e.playerId === me ? 1 : 0.7)('boing');
+      } else if (e.type === 'wallBump') {
+        const strength = Math.min(1, e.force / 1800);
+        at(toWorld(e.x), toWorld(e.y), (e.playerId === me ? 0.4 : 0.18) + 0.22 * strength)('bonk');
+        if (e.playerId === me) vibrate(Math.min(40, 12 + 25 * strength));
+      } else if (e.type === 'lap') {
+        if (e.playerId === me) {
+          playSfx(e.lap === e.totalLaps ? 'ring' : 'start', 0.85);
+          vibrate(45);
+        }
+      } else if (e.type === 'finish') {
+        playSfx(e.place === 1 ? 'runda' : 'start', e.playerId === me ? 1 : 0.45);
+        if (e.playerId === me) vibrate(80);
       } else if (e.type === 'effectEnd' && e.kind === PU_SODA) {
         atCar(e.playerId, e.playerId === me ? 1 : 0.5, 'ragait');
       } else if (e.type === 'go') {
