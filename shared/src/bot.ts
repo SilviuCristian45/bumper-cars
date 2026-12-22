@@ -343,8 +343,8 @@ function botThinkRace(
     };
   }
 
-  // Spread bots across subtle lanes (-22..+22 px) so they battle side by side instead of single-file.
-  const lanePx = ((me.slot % 3) - 1) * 20;
+  // Spread bots across subtle lanes (-28..+28 px) so they battle side by side instead of single-file.
+  const lanePx = ((me.slot % 3) - 1) * 28;
   const lookAheadSegs = params.smart ? 2 : 2;
   const wp = trackLookahead(proj.segIdx, lookAheadSegs, lanePx);
   let tx = wp.x;

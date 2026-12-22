@@ -29,7 +29,14 @@ import {
   salinaPillarActive,
   type ArenaMap,
 } from './arenaMap';
-import { nearestTrackPoint, RACE_BOOST_PADS, RACE_HALF_WIDTH } from './raceTrack';
+import {
+  nearestTrackPoint,
+  RACE_ACCEL_PCT,
+  RACE_BOOST_PADS,
+  RACE_BOOST_SPEED_PCT,
+  RACE_HALF_WIDTH,
+  RACE_SPEED_PCT,
+} from './raceTrack';
 import { TUNING } from './tuning';
 import type { GameEvent, PlayerState } from './types';
 
@@ -82,7 +89,7 @@ function pct(v: number, percent: number): number {
  * Steering, throttle, boost, friction and grip for one tick, then the move. `oiled`: on someone's
  * oil puddle, the car barely grips sideways.
  */
-export function driveCar(p: PlayerState, oiled = false, onIce = false): void {
+export function driveCar(p: PlayerState, oiled = false, onIce = false, raceMode = false): void {
   const fwd0 = forwardSpeed(p);
 
   // Turning: possible on the spot, quicker when moving; reversed when rolling backwards, like a car.
@@ -99,10 +106,11 @@ export function driveCar(p: PlayerState, oiled = false, onIce = false): void {
   let side = idiv(-p.vx * sin + p.vy * cos, TRIG_ONE);
 
   let accel = 0;
-  if (p.throttle > 0) accel = idiv(p.throttle * pct(TUNING.accel, accelPct(p)), INPUT_MAX);
+  const baseAccel = raceMode ? pct(TUNING.accel, RACE_ACCEL_PCT) : TUNING.accel;
+  if (p.throttle > 0) accel = idiv(p.throttle * pct(baseAccel, accelPct(p)), INPUT_MAX);
   else if (p.throttle < 0) accel = idiv(p.throttle * (fwd > 0 ? TUNING.brake : REVERSE_ACCEL), INPUT_MAX);
   if (p.boostTicks > 0) {
-    accel += TUNING.boostAccel;
+    accel += raceMode ? pct(TUNING.boostAccel, RACE_ACCEL_PCT) : TUNING.boostAccel;
     p.boostTicks--;
   }
   // Braking never flips the car into reverse within the same tick.
@@ -119,8 +127,10 @@ export function driveCar(p: PlayerState, oiled = false, onIce = false): void {
 
   p.vx = idiv(fwd * cos - side * sin, TRIG_ONE);
   p.vy = idiv(fwd * sin + side * cos, TRIG_ONE);
-  if (p.boostTicks > 0) limitSpeed(p, TUNING.boostMaxSpeed, true);
-  else limitSpeed(p, pct(TUNING.maxSpeed, topSpeedPct(p)), false);
+  const boostCap = raceMode ? pct(TUNING.boostMaxSpeed, RACE_BOOST_SPEED_PCT) : TUNING.boostMaxSpeed;
+  const topCap = raceMode ? pct(TUNING.maxSpeed, RACE_SPEED_PCT) : TUNING.maxSpeed;
+  if (p.boostTicks > 0) limitSpeed(p, boostCap, true);
+  else limitSpeed(p, pct(topCap, topSpeedPct(p)), false);
 
   p.x += p.vx;
   p.y += p.vy;
@@ -368,11 +378,11 @@ export function applyRaceBoostPad(p: PlayerState, events: GameEvent[]): void {
     p.boostTicks = Math.max(p.boostTicks, Math.min(BOOST_TICKS, 6));
     const fx = icos(pad.heading);
     const fy = isin(pad.heading);
-    const surge = 360;
+    const surge = 440;
     p.vx += idiv(fx * surge, TRIG_ONE);
     p.vy += idiv(fy * surge, TRIG_ONE);
     const speed = isqrt(p.vx * p.vx + p.vy * p.vy);
-    const cap = TUNING.boostMaxSpeed;
+    const cap = pct(TUNING.boostMaxSpeed, RACE_BOOST_SPEED_PCT);
     if (speed > cap) {
       p.vx = idiv(p.vx * cap, speed);
       p.vy = idiv(p.vy * cap, speed);

@@ -143,7 +143,7 @@ export function step(state: GameState): GameEvent[] {
         events.push({ type: 'boost', playerId: p.id });
       }
     }
-    driveCar(p, oiled.has(p.id), state.arenaMap === 'winter' && onWinterIce(p.x, p.y, state.ringRadius));
+    driveCar(p, oiled.has(p.id), state.arenaMap === 'winter' && onWinterIce(p.x, p.y, state.ringRadius), race);
     if (state.arenaMap === 'salina') applySalinaVent(p, state.ringRadius);
     else if (race) applyRaceBoostPad(p, events);
   }

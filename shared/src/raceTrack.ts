@@ -6,9 +6,14 @@ import type { GameState, PlayerState } from './types';
 // Transfăgărășan Nocturn — closed mountain racing circuit in pure integer fixed-point math.
 // No float trig, no Math.pow, no bitwise operators (deterministic across client and server).
 
-/** Half-width of the asphalt road (px). Total width = 176 px (~4 car diameters). */
-export const RACE_HALF_WIDTH_PX = 88;
+/** Half-width of the asphalt road (px). Total width = 216 px (~4.9 car diameters). */
+export const RACE_HALF_WIDTH_PX = 108;
 export const RACE_HALF_WIDTH = RACE_HALF_WIDTH_PX * FP;
+
+/** Racing speed / acceleration / boost-cap multipliers (percent) applied only on race circuits. */
+export const RACE_SPEED_PCT = 120;
+export const RACE_ACCEL_PCT = 120;
+export const RACE_BOOST_SPEED_PCT = 114;
 
 /** Total laps per race round. */
 export const RACE_LAPS = 3;
@@ -161,7 +166,7 @@ export const RACE_POWERUP_SPOTS: readonly { readonly x: number; readonly y: numb
 ].map((pm, idx) => {
   const pt = pointAtProgress(pm);
   // Alternate slightly left/right of the centerline so players can pick racing lines for items.
-  const lateral = idx % 2 === 0 ? 22 : -22;
+  const lateral = idx % 2 === 0 ? 28 : -28;
   const nx = -isin(pt.heading);
   const ny = icos(pt.heading);
   return {
@@ -172,12 +177,12 @@ export const RACE_POWERUP_SPOTS: readonly { readonly x: number; readonly y: numb
 
 /** Staggered 2x3 F1-style starting grid right behind Start/Finish (0, 500), all facing East (heading 0). */
 export const RACE_GRID_SPOTS: readonly { readonly x: number; readonly y: number; readonly heading: number }[] = [
-  { x: -64, y: 468, heading: 0 },
-  { x: -96, y: 532, heading: 0 },
-  { x: -144, y: 468, heading: 0 },
-  { x: -176, y: 532, heading: 0 },
-  { x: -224, y: 468, heading: 0 },
-  { x: -256, y: 532, heading: 0 },
+  { x: -64, y: 462, heading: 0 },
+  { x: -96, y: 538, heading: 0 },
+  { x: -144, y: 462, heading: 0 },
+  { x: -176, y: 538, heading: 0 },
+  { x: -224, y: 462, heading: 0 },
+  { x: -256, y: 538, heading: 0 },
 ];
 
 export interface TrackProjection {

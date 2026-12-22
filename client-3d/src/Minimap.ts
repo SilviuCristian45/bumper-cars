@@ -8,6 +8,7 @@ import {
   PU_GHOST,
   RACE_BOOST_PADS,
   RACE_HALF_WIDTH,
+  RACE_HALF_WIDTH_PX,
   RACE_TRACK_POINTS,
   SALINA_PILLAR_RADIUS,
   SALINA_PILLARS,
@@ -122,8 +123,8 @@ export class Minimap {
       g.strokeStyle = '#ffd166';
       g.lineWidth = 18 * FP;
       g.beginPath();
-      g.moveTo(0, (500 - 84) * FP);
-      g.lineTo(0, (500 + 84) * FP);
+      g.moveTo(0, (500 - (RACE_HALF_WIDTH_PX - 4)) * FP);
+      g.lineTo(0, (500 + (RACE_HALF_WIDTH_PX - 4)) * FP);
       g.stroke();
 
       // Turbo boost pads
